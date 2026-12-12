@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=https://docs.vertracloud.app/templates/schema/v1.json
 id: talos-whatsapp
-version: 1.5.0
+version: 1.6.0
 name:
   pt-br: TALOS + WhatsApp
   en: TALOS + WhatsApp
@@ -40,9 +40,12 @@ services:
       WHATSAPP_GATEWAY_KEY: "{{secrets.whatsapp_gateway_key}}"
       WHATSAPP_GATEWAY_EXECUTABLE: /app/whatsmeow-gateway
       WHATSAPP_GATEWAY_DATA_DIR: /app/data
+      MACHINE_PROVISIONING: server
+      SERVER_SANDBOX_DIR: /app/data/sandboxes
+      SERVER_SANDBOX_RUNNER: bun /app/apps/web/dist/runner/agentes-runner.mjs
       BUN_JSC_useJIT: "0"
       # vertra-deploy.yml replaces this placeholder with the commit-pinned asset URL in deploy/vertra.
-      TALOS_PREBUILT_URL: https://github.com/Personed/TALOS/releases/download/vertra-latest/talos-vertra-prebuilt-49b9916d22d76d6dea867d98f1b2514c02f438be-linux-x64.tar.gz
+      TALOS_PREBUILT_URL: https://github.com/Personed/TALOS/releases/download/vertra-latest/talos-vertra-prebuilt-c895890188ed67dc328ebfbbb93c89a490213f7c-linux-x64.tar.gz
     healthcheck: { path: /api/health, timeout: 300 }
     deploy:
       zero_downtime: { default: "off", locked: true }
