@@ -52,7 +52,6 @@ import { PrefRow } from "@/components/NoticePrefs";
 import { OpenOnPhoneDialog } from "@/components/OpenOnPhone";
 import { useOrg } from "@/components/org-context";
 import { MyFace } from "@/components/ProfilePhoto";
-import { StartChoice } from "@/components/settings/StartChoice";
 import { ZoneSelect } from "@/components/ZoneSelect";
 import { useDirectory } from "@/hooks/useDirectory";
 import { useSignInAgain } from "@/hooks/useSignInAgain";
@@ -180,9 +179,6 @@ export function AccountSection() {
               }
             />
           )}
-          {/* "Ao abrir o app" (ADR 0108) is each person's own: with their account, out of Geral's six rows
-              (docs/adr/doug-0055-redesign-vidro.md). */}
-          <PrefRow id="account-start" icon="home" label={t("home.start.label")} control={<StartChoice />} />
           {/* Modo Dev (doug-0045's choice, renamed) is in Ajustes › Geral now (docs/adr/doug-0055-redesign-vidro.md). */}
           <PrefRow
             id="account-phone"

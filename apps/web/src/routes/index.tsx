@@ -7,7 +7,7 @@ import { STORAGE_KEYS, storage } from "@/lib/storage";
 import { CompaniesPage } from "@/pages/CompaniesPage";
 
 /**
- * Entry point: signed in, the last organization (opened anew: where the person chose, ADR 0108) or onboarding;
+ * Entry point: signed in, the last organization's Equipe or onboarding;
  * signed out, the company landing page on a server that shows it (the same `/empresas` page, ADR doug-0033), and
  * sign-in everywhere else: in the desktop app, with an `?open=`, on a server's first run, or on agentes.chat's own servers (their landing page
  * is its own site, `LANDING_URL`). Sign-in itself always lives at `/login`. `?open=jev` (the desktop app's Jev row) goes
@@ -45,15 +45,8 @@ export const Route = createFileRoute("/")({
       throw redirect({ to: "/org/$orgId", params: { orgId: landing.orgId }, search: { account: "password" } as never });
     }
     if (!preload) showWorkspace(null);
-    // Início is Equipe by default. An explicit start choice (last place or a channel) still goes through the
-    // workspace index, which owns resolving that choice.
-    const membership = me.organizations.find((o) => o.id === landing.orgId);
-    const chosen = membership?.start && membership.start.page !== "home";
-    throw redirect({
-      to: chosen ? "/org/$orgId" : "/org/$orgId/team",
-      params: { orgId: landing.orgId },
-      replace: true,
-    });
+    // Equipe is the app's one front: no start preference or removed Home route gets a redirect in between.
+    throw redirect({ to: "/org/$orgId/team", params: { orgId: landing.orgId }, replace: true });
   },
   component: CompaniesPage,
 });

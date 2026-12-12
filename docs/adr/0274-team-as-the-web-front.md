@@ -3,7 +3,7 @@
 - Status: Proposed
 - Date: 2026-12-12
 - Amends: 0108 (Início as the start page), 0135 (My Home as a page of its own)
-- Code: `apps/web/src/routes/index.tsx`, `apps/web/src/routes/org.$orgId.home.tsx`, `apps/web/src/routes/org.$orgId.index.tsx`, `apps/web/src/routes/org.$orgId.conversations.tsx`, `apps/web/src/pages/TeamPage.tsx`, `apps/web/src/pages/DashboardPage.tsx`, `apps/web/src/pages/DashboardsPage.tsx`, `packages/client/src/lib/places.ts`, `packages/client/src/lib/notifications.ts`
+- Code: `apps/web/src/routes/index.tsx`, `apps/web/src/routes/org.$orgId.home.tsx`, `apps/web/src/routes/org.$orgId.index.tsx`, `apps/web/src/routes/org.$orgId.conversations.tsx`, `apps/web/src/pages/TeamPage.tsx`, `apps/web/src/pages/HomePage.tsx`, `apps/web/src/components/AccountSettings.tsx`, `apps/web/src/pages/DashboardPage.tsx`, `apps/web/src/pages/DashboardsPage.tsx`, `packages/client/src/lib/places.ts`, `packages/client/src/lib/notifications.ts`
 
 ## Context
 
@@ -13,7 +13,7 @@ Início also carried two different things: the person's home board/widgets (ADR 
 
 ## Decision
 
-1. **Equipe is the front.** Every navigation item named Home/Início goes to `/org/{orgId}/team`. `/org/{orgId}/home` remains only as a compatibility redirect and replaces itself with Equipe. The app's `/` entry also lands on Equipe when the person has no explicit start choice; a person who explicitly chose "last place" or a channel keeps that choice through `/org/{orgId}`. A bare `/org/{orgId}` still resolves that choice, but its fallback is Equipe rather than the removed home route.
+1. **Equipe is the only front.** Every navigation item named Home/Início goes to `/org/{orgId}/team`. `/org/{orgId}/home` remains only as a compatibility redirect and replaces itself with Equipe. The app's `/` entry goes directly to Equipe with replacement, and a bare `/org/{orgId}` does the same; neither reads the old per-person start preference. The web no longer offers that preference, because a control that cannot change the app's entry would be misleading. Its server value remains harmless for old clients and other surfaces.
 2. **The home-board experience is not deleted.** `Meu Início` is listed under Painéis at the stable alias `/org/{orgId}/dashboards/home`, which renders the existing HomePage or LabHome experience according to the workspace shape. Notifications and pin actions that target the person's home board use that alias. The actual dashboard id continues to identify the board in data and mutations.
 3. **Conversas gets its own web route.** `/org/{orgId}/conversations` renders the roster that phone-width navigation previously reached through `/home`; the Conversas place owns it and the legacy home path for active-place matching.
 4. **"Use on Home" is removed from board actions.** With no `/home` destination there is no longer a separate home page for another board to replace. The server setting remains harmless for old clients, but new web clients neither set nor display it.
@@ -24,12 +24,12 @@ Início also carried two different things: the person's home board/widgets (ADR 
 
 - Old `/home` links do not break, but they never render the old page; they land on Equipe.
 - `/dashboards/home` is now a semantic alias in the web app, not a dashboard id stored by the server.
-- A person can still choose a channel or their last place as the app start; the removed choice is only Início as a distinct web destination.
+- The web app no longer applies or exposes a per-person start choice: Equipe is mandatory at its entry. Existing server-side values are ignored there rather than migrated or deleted.
 - Início's widgets remain available, but one level deeper under Painéis rather than as the product's front.
 - In Vertra builds, route-level code splitting remains deliberately consolidated to avoid the edge's small-request burst limit (ADR 9010). React-level lazy imports still keep the heaviest team visualizations out of the first render path.
 
 ## Alternatives considered
 
 - **Deleting the home experience outright.** Rejected: home boards, widgets and notification deep links are existing data and product behavior, and removing `/home` was a routing change, not a data deletion.
-- **Redirecting every explicit start choice to Equipe.** Rejected for now: the request changed the default front and Home destination, not the server's per-person start preference. If the product decides that Equipe is mandatory even over explicit choices, that is a separate behavior change.
+- **Preserving explicit start choices over Equipe.** Rejected: the hosted product's requirement was a direct `/` → Equipe entry. Keeping a preference that the entry ignored would have left a dead setting in the interface.
 - **Keeping the conversation roster only inside channels.** Rejected on phone-width navigation: the Conversas place would have lost its landing page.
