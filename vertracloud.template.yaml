@@ -42,7 +42,7 @@ services:
       WHATSAPP_GATEWAY_DATA_DIR: /app/data
       BUN_JSC_useJIT: "0"
       # vertra-deploy.yml replaces this placeholder with the commit-pinned asset URL in deploy/vertra.
-      TALOS_PREBUILT_URL: https://github.com/Personed/TALOS/releases/download/vertra-latest/talos-vertra-prebuilt-cd770dedb0bfda6e5b14d999ff9be5f73c191449-linux-x64.tar.gz
+      TALOS_PREBUILT_URL: https://github.com/Personed/TALOS/releases/download/vertra-latest/talos-vertra-prebuilt-49b9916d22d76d6dea867d98f1b2514c02f438be-linux-x64.tar.gz
     healthcheck: { path: /api/health, timeout: 300 }
     deploy:
       zero_downtime: { default: "off", locked: true }

@@ -5740,7 +5740,7 @@ html:not([data-pointer]) .catalog-tile:focus-visible {
 .level-row__owner {
   gap: var(--space-1);
 }
-/* Desligar ends on the list's edge, as the level controls do, at every width. */
+/* Desligar ends on the list's edge where the row is wide; in a narrow list it wraps under the name as any MediaRow action. */
 .level-row > .ac-mediarow__end:not(.ac-mediarow__end--wrap) {
   grid-area: 1 / 4;
 }
