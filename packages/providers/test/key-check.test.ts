@@ -47,5 +47,7 @@ test("the call is the provider's cheapest, a few tokens long", () => {
     maxTokens: 16,
     effort: "none",
   });
+  expect(keyCheckRequest("nvidia", signal)).toMatchObject({ model: "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b" });
+  expect(keyCheckRequest("subq", signal)).toMatchObject({ model: "subq-savant-1.4" });
   expect(keyCheckRequest("nobody", signal)).toBeNull();
 });

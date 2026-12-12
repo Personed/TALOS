@@ -3653,6 +3653,8 @@ export const ptBRRest = {
       openrouter: "As chaves da OpenRouter começam com sk-or-v1-. Confira e cole de novo.",
       commandcode: "Cole a chave inteira do Command Code, sem espaços. Confira e cole de novo.",
       opendesign: "Cole a chave inteira da OpenDesign, sem espaços. Confira e cole de novo.",
+      nvidia: "As chaves da NVIDIA NIM começam com nvapi-. Confira e cole de novo.",
+      subq: "Cole a chave inteira da SubQ, sem espaços. Confira e cole de novo.",
     },
     keyFromOther: "É de outro provedor?",
     anthropicWorkspace: "ID do workspace no Claude Console",

@@ -19612,6 +19612,12 @@
   "onboarding.keyInvalid.opendesign": {
     "value": "Paste the whole OpenDesign key, with no spaces. Check it and paste it again."
   },
+  "onboarding.keyInvalid.nvidia": {
+    "value": "NVIDIA NIM keys start with nvapi-. Check it and paste it again."
+  },
+  "onboarding.keyInvalid.subq": {
+    "value": "Paste the whole SubQ key, with no spaces. Check it and paste it again."
+  },
   "onboarding.keyFromOther": {
     "value": "Is it from another provider?"
   },

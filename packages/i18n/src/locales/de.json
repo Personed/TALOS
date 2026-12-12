@@ -7983,7 +7983,9 @@
       "minimax": "Füge den ganzen MiniMax-Schlüssel ohne Leerzeichen ein. Schlüssel, die mit sk-cp- beginnen, gehören zum Abo und funktionieren hier nicht.",
       "openrouter": "OpenRouter-Schlüssel beginnen mit sk-or-v1-. Prüfe ihn und füge ihn noch einmal ein.",
       "commandcode": "Füge den ganzen Command-Code-Schlüssel ohne Leerzeichen ein. Prüfe ihn und füge ihn noch einmal ein.",
-      "opendesign": "Füge den ganzen OpenDesign-Schlüssel ohne Leerzeichen ein. Prüfe ihn und füge ihn noch einmal ein."
+      "opendesign": "Füge den ganzen OpenDesign-Schlüssel ohne Leerzeichen ein. Prüfe ihn und füge ihn noch einmal ein.",
+      "nvidia": "NVIDIA-NIM-Schlüssel beginnen mit nvapi-. Prüfe ihn und füge ihn noch einmal ein.",
+      "subq": "Füge den ganzen SubQ-Schlüssel ohne Leerzeichen ein. Prüfe ihn und füge ihn noch einmal ein."
     },
     "keyFromOther": "Ist er von einem anderen Anbieter?",
     "anthropicWorkspace": "Workspace-ID der Claude Console",

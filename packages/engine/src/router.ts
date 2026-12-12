@@ -593,6 +593,7 @@ const SMALL_MODEL_ORDER = [
   "minimax",
   "commandcode",
   "opendesign",
+  "nvidia",
   "openrouter",
 ];
 

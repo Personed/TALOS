@@ -3,6 +3,7 @@ import { PROVIDERS, type ProviderInfo } from "./catalog";
 import { createCommandCodeProvider } from "./commandcode";
 import { createCustomProvider } from "./custom";
 import { createGeminiProvider } from "./gemini";
+import { createNvidiaProvider } from "./nvidia";
 import { createOpenAIProvider } from "./openai";
 import { createOpenDesignProvider } from "./opendesign";
 import { createOpenRouterProvider } from "./openrouter";
@@ -16,6 +17,7 @@ export * from "./custom";
 export * from "./embeddings";
 export * from "./gemini";
 export * from "./key-check";
+export * from "./nvidia";
 export * from "./openai";
 export * from "./opendesign";
 export * from "./openrouter";
@@ -33,7 +35,9 @@ export function createModelProviders(
     (Object.entries(PROVIDERS) as [string, ProviderInfo][]).map(([id, p]) => [
       id,
       p.protocol === "chat"
-        ? createOpenRouterProvider({ compatible: { id, baseURL: p.baseURL ?? "" } })
+        ? id === "nvidia"
+          ? createNvidiaProvider()
+          : createOpenRouterProvider({ compatible: { id, baseURL: p.baseURL ?? "" } })
         : p.protocol === "custom"
           ? createCustomProvider({ fetch: options.endpointFetch, version: options.version })
           : p.protocol === "openai"

@@ -144,6 +144,8 @@ describe("pricing", () => {
       ["opendesign:deepseek-v4.1-flash"],
       // Inception's Mercury is the navigator's alone: no agent is suggested it.
       [],
+      ["nvidia:nvidia/nemotron-3.5-lightning-30b-a3b"],
+      ["subq-savant-1.4"],
     ]);
   });
 
@@ -176,6 +178,8 @@ describe("pricing", () => {
       "commandcode:deepseek/deepseek-v4.1-flash",
       "opendesign:deepseek-v4.1-flash",
       null,
+      "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b",
+      "subq-savant-1.4",
       null,
     ]);
     const line = (provider: string) => MODEL_TIERS.map((tier) => modelForTier(provider, tier));
@@ -194,6 +198,12 @@ describe("pricing", () => {
       "opendesign:mimo-v2.6-pro",
       "opendesign:deepseek-v4-pro",
     ]);
+    expect(line("nvidia")).toEqual([
+      "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b",
+      "nvidia:moonshotai/kimi-k3.1-pro",
+      "nvidia:nvidia/nemotron-3-ultra-550b-a55b",
+    ]);
+    expect(line("subq")).toEqual(["subq-savant-1.4", "subq-savant-1.4", "subq-savant-1.4"]);
   });
 
   test("routing picks one model per provider, never Kimi's (its cheapest always thinks)", () => {
@@ -209,11 +219,13 @@ describe("pricing", () => {
       "commandcode:claude-haiku-5-5",
       "opendesign:deepseek-v4.1-flash",
       null,
+      "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b",
+      null,
       null,
     ]);
     for (const provider of PROVIDER_IDS) {
       const picks = Object.values(MODEL_CATALOG).filter((m) => m.provider === provider && m.router);
-      expect(picks).toHaveLength(["moonshot", "openrouter", "inception", "custom"].includes(provider) ? 0 : 1);
+      expect(picks).toHaveLength(["moonshot", "openrouter", "inception", "subq", "custom"].includes(provider) ? 0 : 1);
     }
     // GLM-5.3 Flash can't stop thinking, Flash-Lite keeps a little, every other pick turns it off.
     expect(MODEL_CATALOG["glm-5.3-flash"]?.leastThinking).toBeUndefined();

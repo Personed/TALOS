@@ -1311,6 +1311,8 @@ describe("Conectar uma IA: one picker, plans first", () => {
       "MiniMax",
       "Command Code",
       "OpenDesign",
+      "NVIDIA NIM",
+      "SubQ",
       expect.stringContaining("Outro provedor"),
     ]);
     await closeAiSelect();
