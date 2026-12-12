@@ -37,12 +37,21 @@ test("NVIDIA NIM calls its OpenAI-compatible chat endpoint and leaves Nemotron's
   expect(seen?.url).toBe("https://integrate.api.nvidia.com/v1/chat/completions");
   expect(seen?.auth).toBe("Bearer nvidia-key");
   expect(seen?.body).toMatchObject({ model: "nvidia/nemotron-3.5-lightning-30b-a3b" });
+  // NVIDIA's catalog rejects the content-part array on system messages of several models.
+  expect((seen?.body.messages as unknown[])?.[0]).toEqual({ role: "system", content: "s" });
   expect(seen?.body.reasoning_effort).toBeUndefined();
 });
 
-test("NVIDIA MiniMax uses its documented reasoning_effort, with thinking-off mapped to low", async () => {
-  const seen = await capture("nvidia", "nvidia:minimaxai/minimax-m3.1-flash", "none");
-  expect(seen?.body.reasoning_effort).toBe("low");
+test("NVIDIA Kimi, Ultra and MiniMax use their documented reasoning_effort values", async () => {
+  expect((await capture("nvidia", "nvidia:moonshotai/kimi-k3.1-pro", "none"))?.body.reasoning_effort).toBe("low");
+  expect((await capture("nvidia", "nvidia:moonshotai/kimi-k3.1-pro", "medium"))?.body.reasoning_effort).toBe("high");
+  expect((await capture("nvidia", "nvidia:nvidia/nemotron-3-ultra-550b-a55b", "none"))?.body.reasoning_effort).toBe(
+    "none",
+  );
+  expect((await capture("nvidia", "nvidia:nvidia/nemotron-3-ultra-550b-a55b", "low"))?.body.reasoning_effort).toBe(
+    "medium",
+  );
+  expect((await capture("nvidia", "nvidia:minimaxai/minimax-m3.1-flash", "none"))?.body.reasoning_effort).toBe("low");
 });
 
 test("SubQ Savant calls its OpenAI-compatible endpoint and maps the effort scale to low/high/max", async () => {
@@ -62,6 +71,11 @@ test("their catalog rows are tool-capable chat models with documented context an
   });
   expect(contextWindowOf("nvidia:nvidia/nemotron-3.5-lightning-30b-a3b")).toBe(1_000_000);
   expect(contextWindowOf("nvidia:moonshotai/kimi-k3.1-pro")).toBe(1_048_576);
+  expect(MODEL_CATALOG["nvidia:moonshotai/kimi-k3.1-pro"]?.efforts).toEqual(["max", "high", "low"]);
+  expect(MODEL_CATALOG["nvidia:nvidia/nemotron-3-ultra-550b-a55b"]).toMatchObject({
+    leastThinking: "off",
+    efforts: ["high", "medium", "none"],
+  });
   expect(contextWindowOf("subq-savant-1.4")).toBe(4_000_000);
   expect(MODEL_CATALOG["subq-savant-1.4"]).toMatchObject({
     provider: "subq",

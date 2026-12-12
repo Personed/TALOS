@@ -849,6 +849,7 @@ export const MODEL_CATALOG: Record<string, ModelInfo> = {
     contextWindow: 1_048_576,
     serverSideFallback: false,
     reasoning: true,
+    efforts: ["max", "high", "low"],
     tier: "medium",
   },
   "nvidia:nvidia/nemotron-3-ultra-550b-a55b": {
@@ -858,6 +859,8 @@ export const MODEL_CATALOG: Record<string, ModelInfo> = {
     contextWindow: 1_000_000,
     serverSideFallback: false,
     reasoning: true,
+    leastThinking: "off",
+    efforts: ["high", "medium", "none"],
     structuredOutput: false,
     tier: "large",
   },
