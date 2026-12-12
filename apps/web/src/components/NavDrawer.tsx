@@ -149,7 +149,7 @@ export function NavDrawerProvider({ children }: { children: ReactNode }) {
 }
 
 /**
- * A conversation's way out on a phone: a back arrow to Conversas (`/home`), since the floating
+ * A conversation's way out on a phone: a back arrow to Conversas (`/conversations`), since the floating
  * tab bar steps aside inside an open conversation. In a narrow desktop app window with a personal
  * workspace, keeps the drawer toggle.
  */
@@ -168,7 +168,7 @@ export function NavBack() {
       className="nav-toggle nav-back"
       aria-label={t("common.back")}
       title={t("places.conversations")}
-      onClick={() => void navigate({ to: "/org/$orgId/home", params: { orgId: org.id } })}
+      onClick={() => void navigate({ to: "/org/$orgId/conversations", params: { orgId: org.id } })}
     />
   );
 }

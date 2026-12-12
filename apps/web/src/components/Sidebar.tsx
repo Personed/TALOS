@@ -746,7 +746,7 @@ export function Sidebar() {
   // The tools and places are the open sidebar's; the rail keeps the faces.
   const dock = (
     <div className="sidebar__group sidebar__tools sidebar__dock sidebar__rail-head">
-      <Link to="/org/$orgId/home" params={{ orgId }} className="sidebar__item" title={railTip("home")}>
+      <Link to="/org/$orgId/team" params={{ orgId }} className="sidebar__item" title={railTip("home")}>
         <Icon name="home" />
         <span className="sidebar__item-label">{t("shell.home")}</span>
       </Link>
@@ -2004,7 +2004,7 @@ function MoreTools({
         {home && (
           <>
             <Link
-              to="/org/$orgId/home"
+              to="/org/$orgId/team"
               params={{ orgId: org.id }}
               className="ac-menu__item sidebar__more-item"
               onClick={() => setOpen(false)}

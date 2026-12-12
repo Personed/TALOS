@@ -7,7 +7,7 @@ import { isRightHand } from "@talos/client/lib/right-hand";
 import { modeKey } from "@talos/client/lib/workspace-mode";
 import { Button, Card, EmptyState, Icon, PageHeader, Segmented } from "@talos/ui";
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AgentAvatar } from "@/components/AgentAvatar";
 import { CommonInstructionsDialog } from "@/components/CommonInstructionsCard";
@@ -16,18 +16,21 @@ import { ErrorState, LoadingCards } from "@/components/Loading";
 import { useMarketplaceWords } from "@/components/marketplace/words";
 import { useOrg } from "@/components/org-context";
 import { TeamTemplatesDialog } from "@/components/TeamPlan";
-import { TeamChart } from "@/components/team/TeamChart";
-import { TeamList } from "@/components/team/TeamList";
-import { TeamMap } from "@/components/team/TeamMap";
 import { TeamNow } from "@/components/team/TeamNow";
-import { TeamSectors } from "@/components/team/TeamSectors";
-import { TeamUsage } from "@/components/team/TeamUsage";
 import { useDirectory } from "@/hooks/useDirectory";
 import { useRightHandLook } from "@/hooks/useRightHandLook";
+import { useQuietAfter } from "@/lib/after-boot";
 import { useToast } from "@/lib/toast";
 import "./team.css";
 import { CreateAgentButton } from "@/components/new-agent/CreateAgentTrigger";
 import { TEAM_VIEWS, type TeamView } from "./team-views";
+
+const LazyTeamAgenda = lazy(() => import("@/components/TeamAgenda").then((m) => ({ default: m.TeamAgenda })));
+const LazyTeamChart = lazy(() => import("@/components/team/TeamChart").then((m) => ({ default: m.TeamChart })));
+const LazyTeamList = lazy(() => import("@/components/team/TeamList").then((m) => ({ default: m.TeamList })));
+const LazyTeamMap = lazy(() => import("@/components/team/TeamMap").then((m) => ({ default: m.TeamMap })));
+const LazyTeamSectors = lazy(() => import("@/components/team/TeamSectors").then((m) => ({ default: m.TeamSectors })));
+const LazyTeamUsage = lazy(() => import("@/components/team/TeamUsage").then((m) => ({ default: m.TeamUsage })));
 
 /**
  * Equipe (ADR 0148): one page, six views of the same people, agents and setores. It opens on "Seu time agora"
@@ -67,6 +70,8 @@ export function TeamPage({ view, onView }: { view: TeamView; onView: (view: Team
   const lookups = [sectors, channels];
   const lookupFailed = lookups.find((q) => q.isError && !q.data);
   const shown = view !== "usage" && data && agents.length > 0 && lookups.every((q) => q.data) ? data : null;
+  // The agenda is below the team's live picture: let that first paint happen before its bundle and queries start.
+  const agendaReady = useQuietAfter(Boolean(shown) && view === "now");
   const noAgents = view !== "usage" && !!data && agents.length === 0;
   const look = useRightHandLook();
   const marketplace = useMarketplaceWords();
@@ -155,12 +160,30 @@ export function TeamPage({ view, onView }: { view: TeamView; onView: (view: Team
           {t(maker ? "team.empty" : "team.emptyViewer")}
         </EmptyState>
       )}
-      {shown && view === "now" && <TeamNow team={shown} />}
-      {shown && view === "list" && <TeamList team={shown} groups={groups} />}
-      {shown && view === "chart" && <TeamChart team={shown} groups={groups} />}
-      {shown && view === "map" && <TeamMap team={shown} />}
-      {shown && view === "sectors" && <TeamSectors team={shown} groups={groups} />}
-      {view === "usage" && <TeamUsage />}
+      {shown && view === "now" && (
+        <>
+          <TeamNow team={shown} />
+          {/* Início's team agenda belongs with the team now that Equipe is the app's front. */}
+          {agendaReady && (
+            <Suspense fallback={null}>
+              <LazyTeamAgenda />
+            </Suspense>
+          )}
+        </>
+      )}
+      {shown && view !== "now" && view !== "usage" && (
+        <Suspense fallback={null}>
+          {view === "list" && <LazyTeamList team={shown} groups={groups} />}
+          {view === "chart" && <LazyTeamChart team={shown} groups={groups} />}
+          {view === "map" && <LazyTeamMap team={shown} />}
+          {view === "sectors" && <LazyTeamSectors team={shown} groups={groups} />}
+        </Suspense>
+      )}
+      {view === "usage" && (
+        <Suspense fallback={null}>
+          <LazyTeamUsage />
+        </Suspense>
+      )}
       {view === "list" && archived.length > 0 && (
         <Card className="team-archived">
           <div className="team-archived__head">

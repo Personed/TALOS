@@ -28,7 +28,7 @@ const PLACE_ICONS: Record<NavPlace, IconName> = {
 
 /** Where each place's link goes (the router's own paths). */
 const PLACE_TO = {
-  conversations: "/org/$orgId/home",
+  conversations: "/org/$orgId/conversations",
   portal: "/org/$orgId/portal",
   decisions: "/org/$orgId/waiting",
   issues: "/org/$orgId/issues",

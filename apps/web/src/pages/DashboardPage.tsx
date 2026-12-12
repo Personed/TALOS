@@ -1,12 +1,6 @@
 import type { Dashboard } from "@talos/client";
-import {
-  frozenBoard,
-  useDashboard,
-  useDashboards,
-  useDeleteDashboard,
-  useSetHomeDashboard,
-  useUpdateDashboard,
-} from "@talos/client";
+import { frozenBoard, useDashboard, useDeleteDashboard, useUpdateDashboard } from "@talos/client";
+import { labShape } from "@talos/client/boot";
 import { errorCode, errorText } from "@talos/client/lib/errors";
 import { relativeTime } from "@talos/client/lib/format";
 import {
@@ -26,7 +20,7 @@ import {
   Textarea,
 } from "@talos/ui";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { NewWidgetDialog } from "@/components/dashboards/NewWidgetDialog";
 import { ProposalBanner } from "@/components/dashboards/ProposalBanner";
@@ -44,34 +38,38 @@ import { useOpenParam } from "@/lib/open-param";
 import { useToast } from "@/lib/toast";
 import "./dashboards.css";
 
+const LazyHomePage = lazy(() => import("@/pages/HomePage").then((m) => ({ default: m.HomePage })));
+const LazyLabHome = lazy(() => import("@/pages/LabHome").then((m) => ({ default: m.LabHome })));
+
+function HomeExperience() {
+  const { org } = useOrg();
+  const Page = labShape(org) ? LazyLabHome : LazyHomePage;
+  return (
+    <Suspense fallback={null}>
+      <Page />
+    </Suspense>
+  );
+}
+
 /**
  * One board (ADR 0135 §14): back to Dashboards, its title with Share, Organize and "+", a line with who sees it, who
  * made it, how many widgets and when it was updated, an agent's request to publish it, then its widgets (the
  * 4-column grid, Organize to drag and resize) or an empty state. `?widget=<id>` opens a widget's side panel, so a
- * notification or a link opens it. A home board belongs on Home, unless Início shows another board ("Use on Home",
- * ADR 0135 §18): then it is a page like this one, its menu bringing Início back to it.
+ * notification or a link opens it. Since Início was removed as a route, a home board is a page like any other.
  */
 export function DashboardPage({ dashboardId }: { dashboardId: string }) {
+  // Início is no longer an application route, but its board keeps the old home experience under Painéis.
+  if (dashboardId === "home") return <HomeExperience />;
+  return <DashboardBoardPage dashboardId={dashboardId} />;
+}
+
+function DashboardBoardPage({ dashboardId }: { dashboardId: string }) {
   const { t } = useTranslation();
   const { org } = useOrg();
-  const navigate = useNavigate();
   const query = useDashboard(org.id, dashboardId);
   const [widgetId, setWidgetId] = useOpenParam("widget");
   const board = query.data;
-  const list = useDashboards(org.id);
-  // A person's home board is their Home page: its widgets open there, unless Início shows another board (ADR 0135
-  // §18); then "My Home" is a page like any board's.
-  const homeElsewhere = Boolean(list.data?.homeDashboardId);
-  const redirectHome = board?.kind === "home" && list.data !== undefined && !homeElsewhere;
-  useEffect(() => {
-    if (!redirectHome) return;
-    void navigate({
-      to: "/org/$orgId/home",
-      params: { orgId: org.id },
-      search: (widgetId ? { widget: widgetId } : {}) as never,
-      replace: true,
-    });
-  }, [redirectHome, navigate, org.id, widgetId]);
+
   if (query.isLoading)
     return (
       <div className="page page--list dashboards">
@@ -91,7 +89,6 @@ export function DashboardPage({ dashboardId }: { dashboardId: string }) {
       </div>
     );
   }
-  if (board.kind === "home" && !homeElsewhere) return null;
   return <Board board={frozenBoard(board, org)} widgetId={widgetId} onWidget={setWidgetId} />;
 }
 
@@ -132,20 +129,8 @@ function Board({
   const artAgent = dir.anyAgent(board.owner?.kind === "agent" ? board.owner.id : (dir.agents[0]?.id ?? ""));
   const setPinned = (pinned: boolean) =>
     update.mutate({ dashboardId: board.id, pinned }, { onError: (error) => toast.show(errorText(t, error), "error") });
-  // "Use on Home" (ADR 0135 §18): anyone who sees the board may show it on their own Início; on "My Home" it
-  // brings Início back to it.
   const isHome = board.kind === "home";
   const title = isHome ? t("dashboards.home") : board.title;
-  const list = useDashboards(org.id);
-  const setHome = useSetHomeDashboard(org.id);
-  const onHome = isHome ? !list.data?.homeDashboardId : list.data?.homeDashboardId === board.id;
-  const toggleHome = () =>
-    setHome.mutate(onHome || isHome ? null : board.id, {
-      onSuccess: () => {
-        if (!onHome) toast.show(t("dashboards.onHomeDone"));
-      },
-      onError: (error) => toast.show(errorText(t, error), "error"),
-    });
   return (
     <div className="page page--list dashboards db-page">
       <div className="db-head">
@@ -177,11 +162,6 @@ function Board({
                 align="end"
                 trigger={<Button size="sm" variant="ghost" iconOnly icon="more" aria-label={t("widgets.menu.label")} />}
               >
-                {!(isHome && onHome) && (
-                  <MenuItem icon="home" onSelect={toggleHome}>
-                    {onHome ? t("dashboards.stopOnHome") : t("dashboards.useOnHome")}
-                  </MenuItem>
-                )}
                 {board.canEdit && !isHome && (
                   <MenuItem icon="edit" onSelect={() => setRenaming(true)}>
                     {t("dashboards.rename")}

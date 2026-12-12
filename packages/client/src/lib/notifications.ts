@@ -490,7 +490,6 @@ export type OpenTarget =
       params: { section: "governance" };
       search: { tab: "inventory" | "reviews" };
     }
-  | { to: "/org/$orgId/home"; search?: { widget: string } }
   | { to: "/org/$orgId/dashboards" }
   | { to: "/org/$orgId/dashboards/$dashboardId"; params: { dashboardId: string }; search?: { widget: string } }
   | { to: "/org/$orgId/settings/$section"; params: { section: "skills" }; search?: { skill: string } };
@@ -702,14 +701,11 @@ export function openTarget(
   return null;
 }
 
-/**
- * A board's target on the person's own home board goes to Home instead (`homeId`: their home board's id, when
- * known): My Home has no page of its own among the boards.
- */
+/** A widget of the person's home board opens through the stable home-board alias under Painéis. */
 export function homeTarget(target: OpenTarget, homeId: string | null | undefined): OpenTarget {
   if (target.to !== "/org/$orgId/dashboards/$dashboardId" || !homeId || target.params.dashboardId !== homeId)
     return target;
-  return target.search ? { to: "/org/$orgId/home", search: target.search } : { to: "/org/$orgId/home" };
+  return { ...target, params: { dashboardId: "home" } };
 }
 
 /**

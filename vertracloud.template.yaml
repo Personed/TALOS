@@ -45,7 +45,7 @@ services:
       SERVER_SANDBOX_RUNNER: bun /app/apps/web/dist/runner/agentes-runner.mjs
       BUN_JSC_useJIT: "0"
       # vertra-deploy.yml replaces this placeholder with the commit-pinned asset URL in deploy/vertra.
-      TALOS_PREBUILT_URL: https://github.com/Personed/TALOS/releases/download/vertra-latest/talos-vertra-prebuilt-56bb72bff0a47854a8377bc09a82ab572f273f1d-linux-x64.tar.gz
+      TALOS_PREBUILT_URL: https://github.com/Personed/TALOS/releases/download/vertra-latest/talos-vertra-prebuilt-309b314303ac93719c4ae56a305c936ac5c25d0f-linux-x64.tar.gz
     healthcheck: { path: /api/health, timeout: 300 }
     deploy:
       zero_downtime: { default: "off", locked: true }

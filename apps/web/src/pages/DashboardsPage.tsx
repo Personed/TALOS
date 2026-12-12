@@ -66,20 +66,14 @@ export function DashboardsPage() {
         <div className="ac-groups">
           <section className="db-group" aria-label={t("dashboards.home")}>
             <div className="db-list">
-              {/* With another board on Início (ADR 0135 §18), My Home opens as a board page of its own. */}
-              {list.data.homeDashboardId ? (
-                <Link
-                  to="/org/$orgId/dashboards/$dashboardId"
-                  params={{ orgId: org.id, dashboardId: "home" }}
-                  className="ac-card ac-card--interactive db-card"
-                >
-                  {homeCard}
-                </Link>
-              ) : (
-                <Link to="/org/$orgId/home" params={{ orgId: org.id }} className="ac-card ac-card--interactive db-card">
-                  {homeCard}
-                </Link>
-              )}
+              {/* Início is gone as a route: My Home opens as a board page of its own. */}
+              <Link
+                to="/org/$orgId/dashboards/$dashboardId"
+                params={{ orgId: org.id, dashboardId: "home" }}
+                className="ac-card ac-card--interactive db-card"
+              >
+                {homeCard}
+              </Link>
             </div>
           </section>
           {onlyHome && (
@@ -104,20 +98,13 @@ export function DashboardsPage() {
             title={t("dashboards.groups.workspace")}
             hint={t("dashboards.groups.workspaceHint")}
             boards={groups.workspace}
-            homeId={list.data.homeDashboardId}
           />
           <BoardGroup
             title={t("dashboards.groups.roles")}
             hint={myRoles ? t("dashboards.groups.rolesHint", { roles: myRoles }) : null}
             boards={groups.roles}
-            homeId={list.data.homeDashboardId}
           />
-          <BoardGroup
-            title={t("dashboards.groups.mine")}
-            hint={t("dashboards.groups.mineHint")}
-            boards={groups.mine}
-            homeId={list.data.homeDashboardId}
-          />
+          <BoardGroup title={t("dashboards.groups.mine")} hint={t("dashboards.groups.mineHint")} boards={groups.mine} />
         </div>
       )}
       <NewDashboardDialog open={creating} onClose={() => setCreating(false)} />
@@ -125,25 +112,14 @@ export function DashboardsPage() {
   );
 }
 
-function BoardGroup({
-  title,
-  hint,
-  boards,
-  homeId,
-}: {
-  title: string;
-  hint: string | null;
-  boards: DashboardSummary[];
-  /** The board on Início, marked "On Home". */
-  homeId: string | null;
-}) {
+function BoardGroup({ title, hint, boards }: { title: string; hint: string | null; boards: DashboardSummary[] }) {
   if (boards.length === 0) return null;
   return (
     <section className="db-group" aria-label={title}>
       <GroupHeading title={title} count={boards.length} note={hint} />
       <div className="db-list">
         {boards.map((b) => (
-          <BoardCard key={b.id} board={b} onHome={b.id === homeId} />
+          <BoardCard key={b.id} board={b} />
         ))}
       </div>
     </section>
@@ -151,7 +127,7 @@ function BoardGroup({
 }
 
 /** A board on the list: its thumbnail, its title (a lock when not the whole workspace's), who made it, its size. */
-function BoardCard({ board: b, onHome = false }: { board: DashboardSummary; onHome?: boolean }) {
+function BoardCard({ board: b }: { board: DashboardSummary }) {
   const { t, i18n } = useTranslation();
   const { org } = useOrg();
   const now = useNow(60_000);
@@ -168,12 +144,6 @@ function BoardCard({ board: b, onHome = false }: { board: DashboardSummary; onHo
           <span className="db-card__name">{b.title}</span>
           {b.audience !== "workspace" && <Icon name="lock" size={14} />}
         </span>
-        {onHome && (
-          <span className="ac-chip db-card__home">
-            <Icon name="home" size={14} />
-            {t("dashboards.onHome")}
-          </span>
-        )}
         <span className="db-card__meta">
           <OwnerLine owner={b.owner} mine={b.mine} />
           <span>
