@@ -379,7 +379,8 @@ test.if(posix)(
     );
     const taskSpawn = spawnedAt(pidsFile, 1);
     pids.push(taskSpawn.mcpPid, taskSpawn.devPid);
-    expect(isAlive(taskSpawn.mcpPid)).toBe(false);
+    // The leader is done when its frame arrives; a stubborn child can still be inside the group-kill grace period.
+    await waitFor(() => !isAlive(taskSpawn.mcpPid), 2600);
     expect(isAlive(taskSpawn.devPid)).toBe(true);
 
     const shellPidFile = path.join(root, "shell.pid");
