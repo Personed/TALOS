@@ -29,7 +29,6 @@ import { useAfterBoot } from "@/lib/after-boot";
 import { inDesktopApp } from "@/lib/desktop-env";
 import { inExtension } from "@/lib/extension-env";
 import { notePlace } from "@/lib/return-to";
-import { rememberPlace, showWorkspace } from "@/lib/start";
 import { STORAGE_KEYS, storage } from "@/lib/storage";
 import { markFirstRows } from "@/lib/vitals";
 import { DeferredLiveVoiceProvider } from "@/live-voice/DeferredLiveVoiceProvider";
@@ -205,10 +204,7 @@ function OrgLayout() {
       return;
     }
     storage.set(STORAGE_KEYS.lastOrg, membership.id);
-    // Where "Onde você parou" opens, and the workspace on screen: its bare address now means Início (ADR 0108).
-    showWorkspace(membership.id);
-    rememberPlace(membership.id, path);
-  }, [membership, orgId, path]);
+  }, [membership, orgId]);
   // Where "Criar agente" and the other flows go back to when left.
   useEffect(() => notePlace(href), [href]);
   // A workspace shown as being deleted that leaves `GET /me` was deleted for good: on to the person's start.

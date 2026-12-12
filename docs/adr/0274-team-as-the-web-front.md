@@ -24,7 +24,7 @@ Início also carried two different things: the person's home board/widgets (ADR 
 
 - Old `/home` links do not break, but they never render the old page; they land on Equipe.
 - `/dashboards/home` is now a semantic alias in the web app, not a dashboard id stored by the server.
-- The web app no longer applies or exposes a per-person start choice: Equipe is mandatory at its entry. Existing server-side values are ignored there rather than migrated or deleted.
+- The web app no longer applies or exposes a per-person start choice: Equipe is mandatory at its entry. Existing server-side values are ignored there rather than migrated or deleted; the browser's old last-place memory is likewise ignored and is no longer rewritten on every navigation.
 - Início's widgets remain available, but one level deeper under Painéis rather than as the product's front.
 - In Vertra builds, route-level code splitting remains deliberately consolidated to avoid the edge's small-request burst limit (ADR 9010). React-level lazy imports still keep the heaviest team visualizations out of the first render path.
 

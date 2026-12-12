@@ -6,7 +6,6 @@ setupDom();
 import { type ApiClient, keys, type Mission, type Routine, type StartChoice, type WorkingRun } from "@talos/client";
 import { WORKING_POLL_MS } from "@talos/client/lib/working";
 import { act, cleanup, fireEvent, within } from "@testing-library/react";
-import { showWorkspace } from "@/lib/start";
 import {
   ADA_ID,
   ATLAS_ID,
@@ -428,7 +427,6 @@ describe("what opens when the app starts", () => {
     cleanup();
 
     // A new tab opens the email's link: the workspace opens, and the request still goes to Equipe.
-    showWorkspace(null);
     const email = seedState();
     if (email.me?.organizations[0]) email.me.organizations[0].start = { page: "channel", channelId: ENG_ID };
     const link = await renderApp(`/org/${ORG_ID}?connect=ai`, { api: backend(email) });
