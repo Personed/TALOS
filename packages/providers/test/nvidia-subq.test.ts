@@ -58,7 +58,9 @@ test("SubQ Savant calls its OpenAI-compatible endpoint and maps the effort scale
   expect(PROVIDERS.subq.baseURL).toBe("https://api.subq.ai/v1");
   expect((await capture("subq", "subq-savant-1.4", "none"))?.body.reasoning_effort).toBe("low");
   expect((await capture("subq", "subq-savant-1.4", "medium"))?.body.reasoning_effort).toBe("high");
-  expect((await capture("subq", "subq-savant-1.4", "low"))?.auth).toBe("Bearer subq-key");
+  const low = await capture("subq", "subq-savant-1.4", "low");
+  expect(low?.auth).toBe("Bearer subq-key");
+  expect(low?.body.stream_options).toBeUndefined();
 });
 
 test("their catalog rows are tool-capable chat models with documented context and documented free prices", () => {

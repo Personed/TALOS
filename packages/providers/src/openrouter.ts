@@ -527,8 +527,9 @@ function toBody(request: ModelRequest, compatible: boolean, id?: string) {
           ...(compatible ? {} : { provider: { require_parameters: true } }),
         }
       : {}),
-    // Plain Chat Completions sends usage only when asked.
-    ...(compatible ? { stream_options: { include_usage: true } } : {}),
+    // Plain Chat Completions sends usage only when asked. SubQ documents no `stream_options` field; without one,
+    // its usage is estimated rather than risking a rejected call.
+    ...(compatible && id !== "subq" ? { stream_options: { include_usage: true } } : {}),
     // Claude's automatic caching also covers the growing conversation of a tool loop.
     ...(claude ? { cache_control: { type: "ephemeral" as const } } : {}),
   };
