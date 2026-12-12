@@ -386,7 +386,7 @@ function OthersPersonalRows({
             <PersonalOf name={owner} />
           </span>
         </span>
-        <span className="ac-mediarow__end">
+        <span className="ac-mediarow__end ac-mediarow__end--wrap">
           <Button
             size="sm"
             aria-label={t("connectors.personal.turnOffName", { name: c.label })}
