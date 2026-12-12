@@ -25,7 +25,7 @@ describe("the balance on the rail", () => {
   test("a coin and the short number, above the pill and outside it, the whole number in its labels", async () => {
     const api = createFakeApi(lab());
     withWallet(api, walletView({ balance: 1_234_567 }));
-    await renderApp(`/org/${ORG_ID}/home`, { api });
+    await renderApp(`/org/${ORG_ID}/team`, { api });
     await settle(8);
     const link = balance();
     expect(link).toBeTruthy();
@@ -42,7 +42,7 @@ describe("the balance on the rail", () => {
   test("0 shows: on a server with no credits yet it is the way in; a click opens the wallet", async () => {
     const api = createFakeApi(lab("relay"));
     withWallet(api, walletView({ balance: 0 }));
-    const { router } = await renderApp(`/org/${ORG_ID}/home`, { api });
+    const { router } = await renderApp(`/org/${ORG_ID}/team`, { api });
     await settle(8);
     expect(balance()?.querySelector(".lab-rail-wallet__count")?.textContent).toBe("0");
     await act(async () => fireEvent.click(balance() as HTMLElement));
@@ -54,7 +54,7 @@ describe("the balance on the rail", () => {
   test("running low or out it says so, and takes who may add credits straight to the packs", async () => {
     const api = createFakeApi(lab());
     withWallet(api, walletView({ balance: 32, canTopUp: true }));
-    await renderApp(`/org/${ORG_ID}/home`, { api });
+    await renderApp(`/org/${ORG_ID}/team`, { api });
     await settle(8);
     expect(balance()?.dataset.alert).toBe("low");
     expect(balance()?.getAttribute("aria-label")).toBe(
@@ -64,7 +64,7 @@ describe("the balance on the rail", () => {
     cleanup();
     const reader = createFakeApi(lab());
     withWallet(reader, walletView({ balance: 0, canTopUp: false }));
-    await renderApp(`/org/${ORG_ID}/home`, { api: reader });
+    await renderApp(`/org/${ORG_ID}/team`, { api: reader });
     await settle(8);
     expect(balance()?.dataset.alert).toBe("empty");
     expect(balance()?.getAttribute("aria-label")).toBe("Doug Wallet · 0 créditos · Os créditos acabaram");
@@ -72,7 +72,7 @@ describe("the balance on the rail", () => {
     cleanup();
     const plenty = createFakeApi(lab());
     withWallet(plenty, walletView({ balance: 500 }));
-    await renderApp(`/org/${ORG_ID}/home`, { api: plenty });
+    await renderApp(`/org/${ORG_ID}/team`, { api: plenty });
     await settle(8);
     expect(balance()?.dataset.alert).toBeUndefined();
   });
@@ -80,13 +80,13 @@ describe("the balance on the rail", () => {
   test("nothing with no wallet, nor while the wallet didn't answer", async () => {
     const none = createFakeApi(lab(null));
     withWallet(none);
-    await renderApp(`/org/${ORG_ID}/home`, { api: none });
+    await renderApp(`/org/${ORG_ID}/team`, { api: none });
     await settle(8);
     expect(balance()).toBeNull();
     cleanup();
     const quiet = createFakeApi(lab());
     withWallet(quiet, walletView({ available: false, balance: null }));
-    await renderApp(`/org/${ORG_ID}/home`, { api: quiet });
+    await renderApp(`/org/${ORG_ID}/team`, { api: quiet });
     await settle(8);
     expect(balance()).toBeNull();
   });
@@ -94,7 +94,7 @@ describe("the balance on the rail", () => {
   test("the usage card's credits are the wallet's, by its name", async () => {
     const api = createFakeApi(lab());
     withWallet(api, walletView({ balance: 24_380 }));
-    await renderApp(`/org/${ORG_ID}/home`, { api });
+    await renderApp(`/org/${ORG_ID}/team`, { api });
     await settle(8);
     const usage = document.querySelector<HTMLElement>(".lab-usage-one");
     await act(async () => {

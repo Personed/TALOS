@@ -2,12 +2,11 @@ import { authConfigQuery, meQuery } from "@talos/client/boot";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { landingIn, showsCompanyRequests } from "@/app/guards";
 import { inDesktopApp } from "@/lib/desktop-env";
-import { showWorkspace } from "@/lib/start";
 import { STORAGE_KEYS, storage } from "@/lib/storage";
 import { CompaniesPage } from "@/pages/CompaniesPage";
 
 /**
- * Entry point: signed in, the last organization (opened anew: where the person chose, ADR 0108) or onboarding;
+ * Entry point: signed in, the last organization's Equipe or onboarding;
  * signed out, the company landing page on a server that shows it (the same `/empresas` page, ADR doug-0033), and
  * sign-in everywhere else: in the desktop app, with an `?open=`, on a server's first run, or on agentes.chat's own servers (their landing page
  * is its own site, `LANDING_URL`). Sign-in itself always lives at `/login`. `?open=jev` (the desktop app's Jev row) goes
@@ -18,7 +17,7 @@ import { CompaniesPage } from "@/pages/CompaniesPage";
 export const Route = createFileRoute("/")({
   validateSearch: (search: Record<string, unknown>): { open?: "jev" | "password" | "devices" } =>
     search.open === "jev" || search.open === "password" || search.open === "devices" ? { open: search.open } : {},
-  beforeLoad: async ({ context, search, preload }) => {
+  beforeLoad: async ({ context, search }) => {
     const me = await context.queryClient.ensureQueryData(meQuery(context.api));
     if (!me) {
       const config = await context.queryClient.ensureQueryData(authConfigQuery(context.api));
@@ -44,8 +43,8 @@ export const Route = createFileRoute("/")({
     if (search.open === "password") {
       throw redirect({ to: "/org/$orgId", params: { orgId: landing.orgId }, search: { account: "password" } as never });
     }
-    if (!preload) showWorkspace(null);
-    throw redirect({ to: "/org/$orgId", params: { orgId: landing.orgId } });
+    // Equipe is the app's one front: no start preference or removed Home route gets a redirect in between.
+    throw redirect({ to: "/org/$orgId/team", params: { orgId: landing.orgId }, replace: true });
   },
   component: CompaniesPage,
 });

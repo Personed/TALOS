@@ -119,7 +119,7 @@ export const CHANGELOG: readonly ChangeEntry[] = [
     date: "2026-12-09",
     kind: "better",
     icon: "routines",
-    where: "/home",
+    where: "/dashboards/home",
     pt: {
       title: "Achados das rotinas vão para o Início",
       body: "A conversa fica só para o que você pediu.",

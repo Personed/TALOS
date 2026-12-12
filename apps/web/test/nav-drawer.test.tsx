@@ -130,12 +130,12 @@ describe("phone browser navigation (single Liquid Glass tab bar + account sheet)
     expect(within(header).queryByRole("button", { name: "Abrir menu" })).toBeNull();
     await click(within(header).getByRole("button", { name: "Voltar" }));
     await settle(6);
-    expect(router.state.location.pathname).toBe(`/org/${ORG_ID}/home`);
+    expect(router.state.location.pathname).toBe(`/org/${ORG_ID}/conversations`);
   });
 
   test("phone browser ShellBar omits duplicate NavToggle and exposes the top-right account avatar", async () => {
     onCompact(false);
-    await go("home", false);
+    await go("conversations", false);
     const bar = document.querySelector(".shell__bar") as HTMLElement;
     expect(within(bar).queryByRole("button", { name: "Abrir menu" })).toBeNull();
     expect(within(bar).getByRole("button", { name: "Sua conta e o workspace" })).toBeTruthy();
@@ -182,14 +182,14 @@ describe("phone browser navigation (single Liquid Glass tab bar + account sheet)
     ];
     api.videoReviews = { ...api.videoReviews, list: async () => ({ reviews }) } as ApiClient["videoReviews"];
 
-    await renderApp(`/org/${ORG_ID}/home`, { api });
+    await renderApp(`/org/${ORG_ID}/conversations`, { api });
     await settle(8);
 
     const tabs = document.querySelector(".vd-tabbar.ac-tabbar") as HTMLElement;
     expect(tabs).toBeTruthy();
     const links = within(tabs).getAllByRole("link");
     expect(links.map((l) => l.getAttribute("href"))).toEqual([
-      `/org/${ORG_ID}/home`,
+      `/org/${ORG_ID}/conversations`,
       `/org/${ORG_ID}/portal`,
       `/org/${ORG_ID}/review`,
       `/org/${ORG_ID}/tools`,
@@ -211,7 +211,7 @@ describe("phone browser navigation (single Liquid Glass tab bar + account sheet)
 
   test("non-lab org has Decisões (/waiting) as the top bar's bell, never a tab", async () => {
     onCompact(false);
-    await go("home", false);
+    await go("conversations", false);
     const tabs = document.querySelector(".vd-tabbar.ac-tabbar") as HTMLElement;
     const top = document.querySelector(".shell__bar") as HTMLElement;
     expect(
@@ -232,7 +232,7 @@ describe("phone browser navigation (single Liquid Glass tab bar + account sheet)
       c.mentionCount = 0;
     }
     passive.unreadThreads = { count: 7, waiting: 0 };
-    await renderApp(`/org/${ORG_ID}/home`, { api: createFakeApi(passive) });
+    await renderApp(`/org/${ORG_ID}/conversations`, { api: createFakeApi(passive) });
     await settle(6);
     const conversas = () =>
       within(document.querySelector(".vd-tabbar.ac-tabbar") as HTMLElement).getByRole("link", { name: /^Conversas/ });
@@ -246,7 +246,7 @@ describe("phone browser navigation (single Liquid Glass tab bar + account sheet)
       c.mentionCount = 0;
     }
     active.unreadThreads = { count: 7, waiting: 2 };
-    await renderApp(`/org/${ORG_ID}/home`, { api: createFakeApi(active) });
+    await renderApp(`/org/${ORG_ID}/conversations`, { api: createFakeApi(active) });
     await settle(6);
     expect(conversas().querySelector(".ac-tabbar__badge")?.textContent).toBe("2");
   });

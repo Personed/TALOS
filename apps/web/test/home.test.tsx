@@ -6,7 +6,6 @@ setupDom();
 import { type ApiClient, keys, type Mission, type Routine, type StartChoice, type WorkingRun } from "@talos/client";
 import { WORKING_POLL_MS } from "@talos/client/lib/working";
 import { act, cleanup, fireEvent, within } from "@testing-library/react";
-import { showWorkspace } from "@/lib/start";
 import {
   ADA_ID,
   ATLAS_ID,
@@ -20,7 +19,6 @@ import {
   withRightHand,
 } from "./fake-api";
 import { notification } from "./fakes/notifications";
-import { pick } from "./new-agent-flow";
 import { renderApp, screen, settle } from "./render";
 
 afterEach(() => {
@@ -209,7 +207,7 @@ const rows = (name: string) => within(section(name)).getAllByRole("listitem");
 describe("Início", () => {
   test("what waits on me first, then who works, what got done and what comes next", async () => {
     const { api, state } = busy();
-    const { router, services } = await renderApp(`/org/${ORG_ID}/home`, { api });
+    const { router, services } = await renderApp(`/org/${ORG_ID}/dashboards/home`, { api });
     await settle(4);
     expect(screen().getByRole("heading", { level: 1 }).textContent).toBe("TALOS Command Center");
     expect(document.querySelector(".ac-pagehead__meta")?.textContent).toBe("Forged for autonomy");
@@ -288,7 +286,7 @@ describe("Início", () => {
 
   test("a waiting row's right click: Marcar como lido takes it out of Esperando você, with Desfazer", async () => {
     const { api, state } = busy();
-    await renderApp(`/org/${ORG_ID}/home`, { api });
+    await renderApp(`/org/${ORG_ID}/dashboards/home`, { api });
     await settle(4);
     expect(rows("Esperando você")).toHaveLength(4);
     const row = rows("Esperando você")[1] as HTMLElement;
@@ -306,7 +304,7 @@ describe("Início", () => {
     const state = withRightHand(seedState({ agents: [] }), { setup: { role: null, done: [] } });
     state.members = state.members.filter((m) => m.userId === "u-walter");
     state.connections = [];
-    const { router } = await renderApp(`/org/${ORG_ID}/home`, { api: backend(state) });
+    const { router } = await renderApp(`/org/${ORG_ID}/dashboards/home`, { api: backend(state) });
     await settle(6);
     expect(document.querySelector(".ac-pagehead__meta")?.textContent).toBe("Forged for autonomy");
     // The card's three rows (ADR 0162): an AI, apps, people.
@@ -324,18 +322,18 @@ describe("Início", () => {
     const member = withRightHand(seedState(), { setup: { role: null, done: [] } });
     const org = member.me?.organizations[0];
     if (org) org.role = "member";
-    await renderApp(`/org/${ORG_ID}/home`, { api: backend(member) });
+    await renderApp(`/org/${ORG_ID}/dashboards/home`, { api: backend(member) });
     await settle(4);
     expect(document.querySelector(".home-continue:not(.home-apps)")).toBeNull();
     cleanup();
-    await renderApp(`/org/${ORG_ID}/home`, { api: backend(withRightHand(seedState())) });
+    await renderApp(`/org/${ORG_ID}/dashboards/home`, { api: backend(withRightHand(seedState())) });
     await settle(4);
     expect(document.querySelector(".home-continue:not(.home-apps)")).toBeNull();
   });
 
   test("no box to ask an agent; Personalizar hides a section for good, on every device", async () => {
     const state = seedState();
-    await renderApp(`/org/${ORG_ID}/home`, { api: backend(state) });
+    await renderApp(`/org/${ORG_ID}/dashboards/home`, { api: backend(state) });
     await settle(4);
     expect(screen().queryByRole("region", { name: "Peça a um agente" })).toBeNull();
     expect(screen().getByRole("region", { name: "Esperando você" })).toBeTruthy();
@@ -371,14 +369,17 @@ describe("the widgets row on Início (docs/adr/doug-0055-redesign-vidro.md, adde
 
   test("two to a page, Decisões and Alterações first, over Início's own sections", async () => {
     // A workspace with the approval portal (`portalHere`); without it Alterações isn't there (portal-soon.test.tsx).
-    await renderApp(`/org/${ORG_ID}/home`, { api: backend(seedState({ authConfig: { approvalPortal: true } })) });
-    await settle(4);
+    await renderApp(`/org/${ORG_ID}/dashboards/home`, {
+      api: backend(seedState({ authConfig: { approvalPortal: true } })),
+    });
+    await settle(8);
     expect(widgets()).toEqual(["decisions", "changes", "working", "agenda"]);
     expect(pages()).toEqual([2, 2]);
     expect(screen().getAllByRole("tab", { name: /^Página / })).toHaveLength(2);
-    // Início keeps what it held: the greeting, Personalizar and the start choice.
+    // Início keeps what it held: the greeting and Personalizar, without a start choice now that Equipe is mandatory.
     expect(screen().getByRole("heading", { level: 1 }).textContent).toBe("TALOS Command Center");
     expect(screen().getByRole("button", { name: "Personalizar" })).toBeTruthy();
+    expect(screen().queryByRole("combobox", { name: "Ao abrir o app" })).toBeNull();
   });
 });
 
@@ -390,97 +391,54 @@ describe("what opens when the app starts", () => {
     return renderApp("/", { api: backend(state) });
   };
 
-  test("Início by default, a chosen channel, or where I left off", async () => {
+  test("Equipe directly, even with an old start choice", async () => {
     let { router } = await opening(undefined);
-    expect(router.state.location.pathname).toBe(`/org/${ORG_ID}/home`);
-    expect(screen().getByRole("button", { name: "Personalizar" })).toBeTruthy();
+    expect(router.state.location.pathname).toBe(`/org/${ORG_ID}/team`);
+    expect(screen().getByRole("heading", { name: "Seu time agora" })).toBeTruthy();
     cleanup();
 
     ({ router } = await opening({ page: "channel", channelId: ENG_ID }));
-    expect(router.state.location.pathname).toBe(`/org/${ORG_ID}/c/${ENG_ID}`);
+    expect(router.state.location.pathname).toBe(`/org/${ORG_ID}/team`);
     cleanup();
 
-    // The page this browser showed last in the workspace.
+    // Even a page this browser showed last no longer detours the entry through the removed Home choice.
     localStorage.setItem("agentes.lastPlace", JSON.stringify({ [ORG_ID]: `/org/${ORG_ID}/wiki` }));
     ({ router } = await opening({ page: "last", channelId: null }));
-    expect(router.state.location.pathname).toBe(`/org/${ORG_ID}/wiki`);
+    expect(router.state.location.pathname).toBe(`/org/${ORG_ID}/team`);
   });
 
-  test("a channel I left, or a last place there, opens Início", async () => {
-    const left = (state: FakeState) => {
-      state.channels = state.channels.map((c) => (c.id === GENERAL_ID ? { ...c, isMember: false } : c));
-    };
-    let { router } = await opening({ page: "channel", channelId: GENERAL_ID }, left);
-    expect(router.state.location.pathname).toBe(`/org/${ORG_ID}/home`);
-    cleanup();
-    localStorage.setItem("agentes.lastPlace", JSON.stringify({ [ORG_ID]: `/org/${ORG_ID}/c/${GENERAL_ID}` }));
-    ({ router } = await opening({ page: "last", channelId: null }, left));
-    expect(router.state.location.pathname).toBe(`/org/${ORG_ID}/home`);
-  });
-
-  test("a personal workspace opens on the last conversation, else on its right hand's", async () => {
+  test("a personal workspace opens on Equipe from the app entry", async () => {
     const personal = (state: FakeState) => {
       if (state.me?.organizations[0]) state.me.organizations[0].mode = "personal";
       withRightHand(state);
     };
-    let { router } = await opening({ page: "home", channelId: null }, personal);
-    await settle(4);
-    expect(router.state.location.pathname).toBe(`/org/${ORG_ID}/dm/agent/${LODI_ID}`);
-    cleanup();
-
-    // A page that isn't a conversation doesn't count: still the right hand's.
-    showWorkspace(null);
-    localStorage.setItem("agentes.lastPlace", JSON.stringify({ [ORG_ID]: `/org/${ORG_ID}/wiki` }));
-    ({ router } = await opening({ page: "home", channelId: null }, personal));
-    await settle(4);
-    expect(router.state.location.pathname).toBe(`/org/${ORG_ID}/dm/agent/${LODI_ID}`);
-    cleanup();
-
-    showWorkspace(null);
     localStorage.setItem("agentes.lastPlace", JSON.stringify({ [ORG_ID]: `/org/${ORG_ID}/c/${ENG_ID}` }));
-    ({ router } = await opening({ page: "home", channelId: null }, personal));
+    const { router } = await opening({ page: "channel", channelId: GENERAL_ID }, personal);
     await settle(4);
-    expect(router.state.location.pathname).toBe(`/org/${ORG_ID}/c/${ENG_ID}`);
-    cleanup();
-
-    // A chosen channel still wins.
-    showWorkspace(null);
-    ({ router } = await opening({ page: "channel", channelId: GENERAL_ID }, personal));
-    expect(router.state.location.pathname).toBe(`/org/${ORG_ID}/c/${GENERAL_ID}`);
+    expect(router.state.location.pathname).toBe(`/org/${ORG_ID}/team`);
   });
 
-  test("only when the workspace opens: inside it, its address is Início, and a link's request goes there too", async () => {
+  test("inside the workspace its address is Equipe, and a link's request goes there too", async () => {
     const { router } = await opening({ page: "channel", channelId: ENG_ID });
-    expect(router.state.location.pathname).toBe(`/org/${ORG_ID}/c/${ENG_ID}`);
+    expect(router.state.location.pathname).toBe(`/org/${ORG_ID}/team`);
     await act(() => router.navigate({ to: "/org/$orgId", params: { orgId: ORG_ID } }));
     await settle(4);
-    expect(router.state.location.pathname).toBe(`/org/${ORG_ID}/home`);
+    expect(router.state.location.pathname).toBe(`/org/${ORG_ID}/team`);
     cleanup();
 
-    // A new tab opens the email's link: the workspace opens, and the request still goes to Início.
-    showWorkspace(null);
+    // A new tab opens the email's link: the workspace opens, and the request still goes to Equipe.
     const email = seedState();
     if (email.me?.organizations[0]) email.me.organizations[0].start = { page: "channel", channelId: ENG_ID };
     const link = await renderApp(`/org/${ORG_ID}?connect=ai`, { api: backend(email) });
     await settle();
-    expect(link.router.state.location.pathname).toBe(`/org/${ORG_ID}/home`);
+    expect(link.router.state.location.pathname).toBe(`/org/${ORG_ID}/team`);
     expect(screen().getByRole("dialog", { name: "Conectar uma IA" })).toBeTruthy();
   });
 
-  test("chosen on Início's header, kept on the server for every device", async () => {
-    const state = seedState();
-    await renderApp(`/org/${ORG_ID}/home`, { api: backend(state) });
-    await settle(4);
-    const choice = screen().getByRole("combobox", { name: "Ao abrir o app" });
-    expect(choice.textContent).toBe("Início");
-    await pick(choice, "#eng");
-    expect(state.calls).toContainEqual({
-      method: "orgs.setStart",
-      args: [ORG_ID, { page: "channel", channelId: ENG_ID }],
-    });
-    expect(state.me?.organizations[0]?.start).toEqual({ page: "channel", channelId: ENG_ID });
-    expect(screen().getByRole("combobox", { name: "Ao abrir o app" }).textContent).toBe("#eng");
-    await pick(screen().getByRole("combobox", { name: "Ao abrir o app" }), "Onde você parou");
-    expect(state.me?.organizations[0]?.start).toEqual({ page: "last", channelId: null });
+  test("the removed Home address replaces itself with Equipe", async () => {
+    const { router } = await renderApp(`/org/${ORG_ID}/home`, { api: backend(seedState()) });
+    await settle();
+    expect(router.state.location.pathname).toBe(`/org/${ORG_ID}/team`);
+    expect(screen().getByRole("heading", { name: "Seu time agora" })).toBeTruthy();
   });
 });

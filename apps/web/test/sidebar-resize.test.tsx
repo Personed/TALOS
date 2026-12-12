@@ -95,7 +95,7 @@ describe("the limits", () => {
 });
 
 const open = async (state = withChatPrefs(withRightHand(seedState()), {})) => {
-  await renderApp(`/org/${ORG_ID}/home`, { api: createFakeApi(state) });
+  await renderApp(`/org/${ORG_ID}/team`, { api: createFakeApi(state) });
   await settle(8);
 };
 const edge = () => screen().getByRole("separator", { name: "Redimensionar barra lateral" });

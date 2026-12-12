@@ -129,7 +129,7 @@ describe("a file's card in the chat", () => {
 
 describe("a group's face", () => {
   test("#general with one other person shows the '#', never that person's initial", async () => {
-    await renderApp(`/org/${ORG_ID}/home`, { api: createFakeApi(withChatPrefs(seedState(), {})) });
+    await renderApp(`/org/${ORG_ID}/team`, { api: createFakeApi(withChatPrefs(seedState(), {})) });
     await settle(8);
     const row = document.querySelector(`.lab-side__row[href$="/c/${GENERAL_ID}"]`) as HTMLElement;
     expect(row).toBeTruthy();

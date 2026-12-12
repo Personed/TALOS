@@ -132,7 +132,7 @@ export function CommandMenu({ initialOpen = false }: { initialOpen?: boolean } =
     ];
     const toolAllowed = (k: string) => !hiddenTools.includes(k);
     const pages = [
-      { key: "home", to: "/org/$orgId/home", icon: "home" as const, label: t("shell.home") },
+      { key: "home", to: "/org/$orgId/team", icon: "home" as const, label: t("shell.home") },
       { key: "notifications", to: "/org/$orgId/notifications", icon: "bell" as const, label: t("shell.notifications") },
       ...(toolAllowed("dashboards")
         ? [{ key: "dashboards", to: "/org/$orgId/dashboards", icon: "chart" as const, label: t("dashboards.title") }]
@@ -235,7 +235,7 @@ export function CommandMenu({ initialOpen = false }: { initialOpen?: boolean } =
           label: o.name,
           keywords: switchGroup,
           mark: <OrgMark logo={o.logo} name={o.name} size={18} />,
-          onSelect: () => void navigate({ to: "/org/$orgId/home", params: { orgId: o.id } }),
+          onSelect: () => void navigate({ to: "/org/$orgId/team", params: { orgId: o.id } }),
         });
       }
     }

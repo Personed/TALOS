@@ -80,11 +80,10 @@ describe("route guards", () => {
     expect(router.state.location.pathname).toBe(`/org/${ORG_ID}/drive`);
   });
 
-  test("signed in: / → the organization → Início (ADR 0108)", async () => {
+  test("signed in: / → the organization → Equipe", async () => {
     const { router } = await renderApp("/", { api: createFakeApi() });
-    expect(router.state.location.pathname).toBe(`/org/${ORG_ID}/home`);
-    // Início keeps its greeting in the glass (docs/adr/doug-0055-redesign-vidro.md, addendum 2026-11-23).
-    expect(screen().getByRole("heading", { level: 1 }).textContent).toBe("TALOS Command Center");
+    expect(router.state.location.pathname).toBe(`/org/${ORG_ID}/team`);
+    expect(screen().getByRole("heading", { level: 1 }).textContent).toBe("Seu time agora");
     expect(screen().getByRole("navigation", { name: "Navegação do workspace" })).toBeTruthy();
   });
 
@@ -100,10 +99,10 @@ describe("route guards", () => {
     expect(router.state.location.search).toEqual({ tab: "settings", sec: "budget" });
   });
 
-  test("an email's Connect your AI: Início with the dialog open, and the address drops the request", async () => {
+  test("an email's Connect your AI: Equipe with the dialog open, and the address drops the request", async () => {
     const { router } = await renderApp(`/org/${ORG_ID}?connect=ai`, { api: createFakeApi() });
     await settle();
-    expect(router.state.location.pathname).toBe(`/org/${ORG_ID}/home`);
+    expect(router.state.location.pathname).toBe(`/org/${ORG_ID}/team`);
     expect(screen().getByRole("dialog", { name: "Conectar uma IA" })).toBeTruthy();
     expect(router.state.location.search).toEqual({});
   });

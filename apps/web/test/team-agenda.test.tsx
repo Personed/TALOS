@@ -86,7 +86,7 @@ const titles = (name: string) =>
 describe("team agenda: each one's queue", () => {
   test("a lane is the queue in arrival order, dates as chips, late ones marked", async () => {
     const { api } = agendaApi();
-    await renderApp(`/org/${ORG_ID}/dashboards/home`, { api });
+    await renderApp(`/org/${ORG_ID}/team`, { api });
     await settle(4);
     expect(titles("João")).toEqual([
       "Vídeo da Clara: corte de 60 s para os Reels",
@@ -108,7 +108,7 @@ describe("team agenda: each one's queue", () => {
 
   test("the handle's arrow keys move a task one place, at once and on the server", async () => {
     const { api, moves } = agendaApi();
-    await renderApp(`/org/${ORG_ID}/dashboards/home`, { api });
+    await renderApp(`/org/${ORG_ID}/team`, { api });
     await settle(4);
     const handle = within(lane("João")).getByRole("button", { name: /Mover a tarefa #14 na fila/ });
     await act(async () => fireEvent.keyDown(handle, { key: "ArrowUp" }));
@@ -129,7 +129,7 @@ describe("team agenda: each one's queue", () => {
 
   test("a picked day keeps the queue's order among that day's tasks", async () => {
     const { api, moves } = agendaApi();
-    await renderApp(`/org/${ORG_ID}/dashboards/home`, { api });
+    await renderApp(`/org/${ORG_ID}/team`, { api });
     await settle(4);
     await act(async () => fireEvent.click(screen().getByRole("radio", { name: /^Hoje/ })));
     await settle(2);

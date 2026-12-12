@@ -443,7 +443,7 @@ describe("a personal workspace's sidebar", () => {
     expect(nav().querySelector(".sidebar__search")).not.toBeNull();
     // Portal and Revisão show where the workspace has them; these three always.
     const places = [...nav().querySelectorAll(".sidebar__top .places__item")].map((a) => a.getAttribute("href"));
-    for (const path of ["/home", "/waiting", "/tools"]) expect(places).toContain(`/org/${ORG_ID}${path}`);
+    for (const path of ["/conversations", "/waiting", "/tools"]) expect(places).toContain(`/org/${ORG_ID}${path}`);
     expect(nav().querySelector(".sidebar__foot .sidebar__person")).not.toBeNull();
     expect(nav().querySelector(".sidebar__dock")).toBeNull();
     expect(blocks()).toEqual(["channels", "agents"]);

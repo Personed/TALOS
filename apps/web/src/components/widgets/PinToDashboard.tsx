@@ -78,13 +78,11 @@ export function PinToDashboard({
             {
               label: t("widgets.pin.open"),
               run: () =>
-                void (target.kind === "home"
-                  ? navigate({ to: "/org/$orgId/home", params: { orgId }, search: { widget: widget.id } })
-                  : navigate({
-                      to: "/org/$orgId/dashboards/$dashboardId",
-                      params: { orgId, dashboardId: target.id },
-                      search: { widget: widget.id },
-                    })),
+                void navigate({
+                  to: "/org/$orgId/dashboards/$dashboardId",
+                  params: { orgId, dashboardId: target.kind === "home" ? "home" : target.id },
+                  search: { widget: widget.id },
+                }),
             },
           );
         },

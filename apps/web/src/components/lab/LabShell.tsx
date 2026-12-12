@@ -1747,7 +1747,7 @@ export function PageRail({ inline = false }: { inline?: boolean }) {
   // addendum of 2026-12-08). The owner, 27 November 2026, for the default: Tarefas, WhatsApp and Apps on the rail,
   // Drive and Equipe under "…".
   const allPages: RailPage[] = [
-    { id: "home", to: "/org/$orgId/home", icon: "home", label: t("shell.home") },
+    { id: "home", to: "/org/$orgId/team", icon: "home", label: t("shell.home") },
     ...(reviews.isSuccess
       ? page("review", "/org/$orgId/review", "video", reviewWords.title, inReview + decisions).map((p) => ({
           ...p,

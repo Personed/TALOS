@@ -44,7 +44,7 @@ async function phone(seed: (state: ReturnType<typeof seedState>, portal: FakePor
   const state = talked(seedState({ authConfig: { approvalPortal: true } }));
   const api = createFakeApi(state);
   seed(state, fakePortalOf.get(api) as FakePortal);
-  await renderApp(`/org/${ORG_ID}/home`, { api });
+  await renderApp(`/org/${ORG_ID}/conversations`, { api });
   await settle(12);
   return { state, api };
 }
@@ -89,7 +89,7 @@ describe("Conversas on a phone: the team", () => {
     portal.overview = async () => {
       throw new Error("the portal didn't answer");
     };
-    await renderApp(`/org/${ORG_ID}/home`, { api: failing });
+    await renderApp(`/org/${ORG_ID}/conversations`, { api: failing });
     await settle(12);
     expect(document.querySelector(".vd-roster .sidebar__label--wait")).toBeNull();
     expect(sections()).toContain("Grupos");

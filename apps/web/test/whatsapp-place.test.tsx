@@ -41,7 +41,7 @@ const place = (id: string) => document.querySelector<HTMLElement>(`.places__item
 
 describe("WhatsApp among the sidebar's places", () => {
   test("just before Ferramentas, with what waits in it", async () => {
-    await go(`/org/${ORG_ID}/home`, {
+    await go(`/org/${ORG_ID}/team`, {
       on: true,
       manage: false,
       accounts: [number({ unreadCount: 2, needsPersonCount: 1 })],
@@ -60,13 +60,13 @@ describe("WhatsApp among the sidebar's places", () => {
   });
 
   test("absent with no number to see, no gateway, or taken out of the workspace", async () => {
-    await go(`/org/${ORG_ID}/home`, { on: true, manage: false, accounts: [] });
+    await go(`/org/${ORG_ID}/team`, { on: true, manage: false, accounts: [] });
     expect(place("whatsapp")).toBeNull();
     cleanup();
-    await go(`/org/${ORG_ID}/home`, { on: false, manage: true, accounts: [number()] });
+    await go(`/org/${ORG_ID}/team`, { on: false, manage: true, accounts: [number()] });
     expect(place("whatsapp")).toBeNull();
     cleanup();
-    await go(`/org/${ORG_ID}/home`, { on: true, manage: true, accounts: [number()] }, ["whatsapp"]);
+    await go(`/org/${ORG_ID}/team`, { on: true, manage: true, accounts: [number()] }, ["whatsapp"]);
     expect(place("whatsapp")).toBeNull();
     expect(place("tools")).not.toBeNull();
   });

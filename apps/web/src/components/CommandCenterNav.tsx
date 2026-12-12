@@ -10,7 +10,7 @@ export function CommandCenterNav({ orgId, summary }: { orgId: string; summary?: 
       className="command-center"
       aria-label={t("brand.commandCenter.sections", { defaultValue: "Command center sections" })}
     >
-      <Link className="command-center__item command-center__item--active" to="/org/$orgId/home" params={{ orgId }}>
+      <Link className="command-center__item command-center__item--active" to="/org/$orgId/team" params={{ orgId }}>
         <span>{t("brand.commandCenter.operationalOverview", { defaultValue: "Operational Overview" })}</span>
         {summary && <small>{summary}</small>}
       </Link>

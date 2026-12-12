@@ -190,7 +190,7 @@ describe("mobile web bottom tab bar — parity with iPhone app", () => {
     ];
     api.videoReviews = { ...api.videoReviews, list: async () => ({ reviews }) } as ApiClient["videoReviews"];
 
-    const { router } = await renderApp(`/org/${ORG_ID}/home`, { api });
+    const { router } = await renderApp(`/org/${ORG_ID}/conversations`, { api });
     await settle(10);
 
     const bar = () => document.querySelector(".vd-tabbar.ac-tabbar") as HTMLElement;
@@ -289,7 +289,7 @@ describe("mobile web bottom tab bar — parity with iPhone app", () => {
     const state = withChatPrefs(seedState(), {});
     const org = state.me?.organizations[0];
     if (org) org.mode = "personal";
-    await renderApp(`/org/${ORG_ID}/home`, { api: createFakeApi(state) });
+    await renderApp(`/org/${ORG_ID}/team`, { api: createFakeApi(state) });
     await settle(8);
 
     expect(document.querySelector(".vd-tabbar.ac-tabbar")).not.toBeNull();
@@ -302,7 +302,7 @@ describe("mobile web bottom tab bar — parity with iPhone app", () => {
 
   test("desktop viewport keeps the sidebar and renders no mobile tab bar", async () => {
     const state = withChatPrefs(seedState(), {});
-    await renderApp(`/org/${ORG_ID}/home`, { api: createFakeApi(state) });
+    await renderApp(`/org/${ORG_ID}/team`, { api: createFakeApi(state) });
     await settle(8);
 
     expect(document.querySelector(".vd-tabbar.ac-tabbar")).toBeNull();

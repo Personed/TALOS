@@ -89,7 +89,7 @@ describe("Dashboards: in the sidebar, and the list (ADR 0135 §14)", () => {
       fake.addWidget(mine.id, { agentId: ATLAS_ID, title: "Meta", layout: { position: 0, w: 2, h: 1 } });
     });
     const home = within(section("Meu Início")).getByRole("link", { name: /Meu Início/ });
-    expect(home.getAttribute("href")).toBe(`/org/${ORG_ID}/home`);
+    expect(home.getAttribute("href")).toBe(`/org/${ORG_ID}/dashboards/home`);
     const workspace = section("Do workspace");
     expect(workspace.textContent).toContain("todo mundo vê");
     expect(within(workspace).getByRole("link", { name: "Acme hoje" }).textContent).toContain("Criado por você");
@@ -270,7 +270,7 @@ describe("a board's page", () => {
 });
 
 describe("a board in a workspace being deleted (ADR 0088 §7)", () => {
-  test("offers no change: no Compartilhar, Organizar or Widget, only Usar no Início, and its widgets only open", async () => {
+  test("offers no change: no Compartilhar, Organizar or Widget, and its widgets only open", async () => {
     const shown = async (deleting: boolean) => {
       const state = seedState();
       if (deleting && state.me) {
@@ -301,7 +301,7 @@ describe("a board in a workspace being deleted (ADR 0088 §7)", () => {
       trigger.focus();
       await key(trigger, "Enter");
       const menu = within(screen().getByRole("menu"))
-        .getAllByRole("menuitem")
+        .queryAllByRole("menuitem")
         .map((i) => i.textContent);
       cleanup();
       return { ...page, menu };
@@ -310,57 +310,9 @@ describe("a board in a workspace being deleted (ADR 0088 §7)", () => {
       share: true,
       organize: true,
       refresh: true,
-      menu: ["Usar no Início", "Renomear", "Fixar no topo", "Apagar painel"],
+      menu: ["Renomear", "Fixar no topo", "Apagar painel"],
     });
-    expect(await shown(true)).toEqual({ share: false, organize: false, refresh: false, menu: ["Usar no Início"] });
-  });
-});
-
-describe("a board on Início (ADR 0135 §18)", () => {
-  const metas = (fake: FakeDashboards) => {
-    fake.addBoard({ id: "dash-m", title: "Metas", owner: { kind: "person", id: "u-walter", name: "Walter" } });
-    fake.addWidget("dash-m", { agentId: ATLAS_ID, title: "Receita hoje", layout: { position: 0, w: 1, h: 1 } });
-  };
-
-  test("Use on Home in the board's menu, for whoever sees it", async () => {
-    const s = await open(`/org/${ORG_ID}/dashboards/dash-m`, metas);
-    const trigger = screen()
-      .getAllByRole("button", { name: "Mais" })
-      .find((b) => b.closest(".ac-pagehead__actions")) as HTMLElement;
-    trigger.focus();
-    await key(trigger, "Enter");
-    await click(within(screen().getByRole("menu")).getByRole("menuitem", { name: "Usar no Início" }));
-    await settle(4);
-    expect(s.state.calls.find((c) => c.method === "dashboards.setHome")?.args).toEqual([ORG_ID, "dash-m"]);
-    expect(screen().getByText("O Início agora mostra este painel")).toBeTruthy();
-    trigger.focus();
-    await key(trigger, "Enter");
-    expect(within(screen().getByRole("menu")).getByRole("menuitem", { name: "Tirar do Início" })).toBeTruthy();
-  });
-
-  test("Início shows the board with See all; Dashboards marks it and My Home is a page", async () => {
-    await open(`/org/${ORG_ID}/home`, (fake) => {
-      metas(fake);
-      fake.homeDashboardId = "dash-m";
-    });
-    const mural = section("Metas");
-    expect(mural.textContent).toContain("Receita hoje");
-    // One grid: the fixed tiles among the board's widgets, so either moves anywhere in it.
-    const grids = mural.querySelectorAll(".wgrid");
-    expect(grids).toHaveLength(1);
-    expect(grids[0]?.textContent).toContain("Esperando você");
-    expect(grids[0]?.textContent).toContain("Receita hoje");
-    expect(within(mural).getByRole("link", { name: "Ver todos" }).getAttribute("href")).toBe(
-      `/org/${ORG_ID}/dashboards`,
-    );
-    cleanup();
-    await open(`/org/${ORG_ID}/dashboards`, (fake) => {
-      metas(fake);
-      fake.homeDashboardId = "dash-m";
-    });
-    const home = within(section("Meu Início")).getByRole("link", { name: /Meu Início/ });
-    expect(home.getAttribute("href")).toBe(`/org/${ORG_ID}/dashboards/home`);
-    expect(within(section("Só seus")).getByRole("link", { name: "Metas" }).textContent).toContain("No Início");
+    expect(await shown(true)).toEqual({ share: false, organize: false, refresh: false, menu: [] });
   });
 });
 

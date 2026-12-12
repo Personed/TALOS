@@ -44,7 +44,7 @@ const railNames = () =>
 
 describe("the shell", () => {
   test("the conversations on the left, the pages in the rail, nothing the lab doesn't have", async () => {
-    await go("home");
+    await go("dashboards/home");
     expect(document.documentElement.dataset.shape).toBe("lab");
     const side = screen().getByRole("navigation", { name: "Navegação do workspace" });
     expect(side.classList.contains("lab-side")).toBe(true);
@@ -77,7 +77,7 @@ describe("the shell", () => {
   });
 
   test("Não lidas leaves only what is unread", async () => {
-    await go("home");
+    await go("dashboards/home");
     await act(async () => fireEvent.click(screen().getByRole("tab", { name: "Não lidas" })));
     await settle(2);
     for (const row of document.querySelectorAll(".lab-side__row")) expect(row.getAttribute("data-unread")).toBe("true");
@@ -87,14 +87,14 @@ describe("the shell", () => {
     const state = withChatPrefs(seedState(), {});
     const org = state.me?.organizations[0];
     if (org) org.mode = "personal";
-    await go("home", state);
+    await go("dashboards/home", state);
     expect(document.querySelector(".lab-side")).toBeTruthy();
     expect(document.querySelector(".lab-rail")).toBeTruthy();
     expect(document.querySelector(".sidebar__end")).toBeNull();
   });
 
   test("Modo Dev gets the same bar (one for everyone, addendum 2026-12-08)", async () => {
-    await go("home", withChatPrefs(seedState(), { advanced: true }));
+    await go("dashboards/home", withChatPrefs(seedState(), { advanced: true }));
     expect(document.documentElement.dataset.shape).toBe("lab");
     expect(document.querySelector(".lab-side")).toBeTruthy();
     expect(railNames().slice(0, 5)).toEqual(["Início", "Tarefas", "Marketplace", "Apps", "Mais"]);
@@ -114,7 +114,7 @@ describe("the rail, as each person wants it (addendum 2026-12-08)", () => {
 
   test("Novidades under …: a dot until opened, a side panel in people's words, never a chat message (doug-0166)", async () => {
     localStorage.removeItem("talos.updates.seen");
-    await go("home");
+    await go("dashboards/home");
     const dot = () => document.querySelector("nav.lab-rail .lab-rail__button:not(a) .lab-rail__dot");
     expect(dot()).toBeTruthy();
     const item = within(await more()).getByRole("menuitem", { name: /^Novidades/ });
@@ -140,7 +140,7 @@ describe("the rail, as each person wants it (addendum 2026-12-08)", () => {
 
   test("Personalizar a barra lateral: Drive on the bar, Marketplace under …, saved for the person", async () => {
     const state = withChatPrefs(seedState(), {});
-    await go("home", state);
+    await go("dashboards/home", state);
     await act(async () =>
       fireEvent.click(within(await more()).getByRole("menuitem", { name: "Personalizar a barra lateral" })),
     );
@@ -170,7 +170,7 @@ describe("the rail, as each person wants it (addendum 2026-12-08)", () => {
   test("a saved choice opens as it was, a page under … still one click away", async () => {
     const state = withChatPrefs(seedState(), {});
     state.sidebarView = { agentSort: "recent", showAllAgents: false, pins: null, rail: ["routines", "issues"] };
-    await go("home", state);
+    await go("dashboards/home", state);
     expect(railNames().slice(0, 4)).toEqual(["Início", "Rotinas", "Tarefas", "Mais"]);
     const items = within(await more())
       .getAllByRole("menuitem")
@@ -262,7 +262,7 @@ describe("the usage, one button over Configurações", () => {
   test("nothing connected: no button", async () => {
     const state = withChatPrefs(seedState(), {});
     state.credentials = [];
-    await go("home", state);
+    await go("dashboards/home", state);
     expect(usage()).toBeNull();
   });
 
@@ -338,7 +338,7 @@ describe("the list", () => {
       pins: { agents: [], channels: [GENERAL_ID], people: [] },
       hiddenAgents: [],
     };
-    await go("home", state);
+    await go("dashboards/home", state);
     const scroll = document.querySelector(".lab-side__scroll");
     const doug = scroll?.firstElementChild;
     expect(doug?.classList.contains("lab-side__doug")).toBe(true);
@@ -369,7 +369,7 @@ describe("the list", () => {
         name: `Analista ${i + 1}`,
         handle: `analista-${i + 1}`,
       });
-    await go("home", state);
+    await go("dashboards/home", state);
     expect(document.querySelectorAll(".lab-side__list--all .lab-side__item").length).toBeGreaterThanOrEqual(19);
     expect(document.querySelector(".lab-side__scroll > .lab-side__doug .lab-side__doug-name")?.textContent).toBe(
       "Doug",
@@ -385,7 +385,7 @@ describe("the list", () => {
       pins: { agents: [], channels: [], people: [] },
       hiddenAgents: [],
     };
-    await go("home", state);
+    await go("dashboards/home", state);
     const row = document.querySelector(`.lab-side__list--all a[href$="/dm/agent/${ADA_ID}"]`);
     // A row has a line of words to end with its count: none on its face (that is the strip's and the rail's).
     expect(row?.querySelector(".lab-side__row-bottom > .lab-side__count")?.textContent).toBe("2");
@@ -403,7 +403,7 @@ describe("the list", () => {
       hiddenAgents: [],
       folders: [{ id: "f1", name: "Clientes", items: [`a:${ADA_ID}`] }],
     };
-    await go("home", state);
+    await go("dashboards/home", state);
     // On Todas it stays in the one list, no section of its own.
     expect(screen().queryByRole("region", { name: "Clientes" })).toBeNull();
     expect(hrefs().some((h) => h.endsWith(`/dm/agent/${ADA_ID}`))).toBe(true);
@@ -419,7 +419,7 @@ describe("the list", () => {
 describe("a category of my own, made in one dialog", () => {
   test("Nova categoria: its name and the conversations it holds, then a tab with only those", async () => {
     const state = withChatPrefs(seedState(), {});
-    await go("home", state);
+    await go("dashboards/home", state);
     const pressMenu = async (button: HTMLElement) =>
       act(async () => {
         fireEvent.keyDown(button, { key: "Enter" });
@@ -563,7 +563,7 @@ describe("an agent's page", () => {
 
 describe("Home", () => {
   test("renders Meu Mural Clean with greeting, personalize menu, and Esperando você", async () => {
-    await go("home");
+    await go("dashboards/home");
     expect(document.querySelector(".lab-home")).toBeTruthy();
     expect(screen().getByRole("heading", { level: 1, name: "TALOS Command Center" })).toBeTruthy();
     expect(screen().getByRole("button", { name: "Personalizar" })).toBeTruthy();
@@ -614,7 +614,7 @@ describe("Home", () => {
         },
       },
     ];
-    await go("home", state);
+    await go("dashboards/home", state);
     const details = [...document.querySelectorAll(".lab-mural__row-detail, .lab-home__row-detail")].map(
       (el) => el.textContent,
     );

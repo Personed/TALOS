@@ -6,14 +6,6 @@
   max-width: 1120px;
 }
 
-.home-start {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-  color: var(--muted);
-}
-
 .home-sec {
   display: flex;
   flex-direction: column;
@@ -166,11 +158,7 @@ html:not([data-pointer]) :is(a, button).home-row:focus-visible {
     padding: 0 16px 12px;
   }
 
-  .home-start {
-    width: 100%;
-    justify-content: space-between;
-  }
-  /* The header's two controls reach the page's end, as its cards do. */
+  /* The header's control reaches the page's end, as its cards do. */
   .home .ac-pagehead :has(> .home-head__acts),
   .home .home-head__acts {
     width: 100%;
@@ -311,7 +299,7 @@ body.queue-dragging * {
   -webkit-user-select: none;
   user-select: none;
 }
-/* "Personalizar" and "Ao abrir o app", side by side at the header's end. */
+/* "Personalizar" at the header's end. */
 .home-head__acts {
   display: flex;
   flex-wrap: wrap;

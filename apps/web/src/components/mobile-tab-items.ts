@@ -22,7 +22,7 @@ export const MOBILE_TABS: readonly {
   to: `/org/$orgId${(typeof PLACE_PATHS)[MobileTabId]}`;
   glyph: MobilePlaceGlyph;
 }[] = [
-  { id: "conversations", mobilePlace: "chats", to: "/org/$orgId/home", glyph: "chat" },
+  { id: "conversations", mobilePlace: "chats", to: "/org/$orgId/conversations", glyph: "chat" },
   { id: "portal", mobilePlace: "portal", to: "/org/$orgId/portal", glyph: "portal" },
   { id: "review", mobilePlace: "review", to: "/org/$orgId/review", glyph: "review" },
   { id: "tools", mobilePlace: "tools", to: "/org/$orgId/tools", glyph: "tools" },

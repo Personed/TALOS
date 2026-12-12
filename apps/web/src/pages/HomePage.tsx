@@ -9,7 +9,6 @@ import {
   usePortalToSchedule,
   useRoutines,
   useSetChatPrefs,
-  useSetStart,
   useWorkingRuns,
 } from "@talos/client";
 import { canTalk, listsAgent } from "@talos/client/lib/audience";
@@ -32,7 +31,7 @@ import { portalClientName } from "@talos/client/lib/portal";
 import { isRightHand } from "@talos/client/lib/right-hand";
 import { WORKING_POLL_MS, type WorkItem, workByAgent, workingNow } from "@talos/client/lib/working";
 import { modeKey } from "@talos/client/lib/workspace-mode";
-import { Button, EmptyState, GroupHeading, Icon, Menu, MenuCheckboxItem, PageHeader, Select } from "@talos/ui";
+import { Button, EmptyState, GroupHeading, Icon, Menu, MenuCheckboxItem, PageHeader } from "@talos/ui";
 import { Link } from "@tanstack/react-router";
 import { lazy, type ReactNode, Suspense, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
@@ -153,7 +152,6 @@ export function HomePage() {
         actions={
           <span className="home-head__acts">
             <HomeCustomize hidden={hidden} />
-            <StartChoice />
           </span>
         }
       />
@@ -340,48 +338,6 @@ export function HomePage() {
       )}
 
       <HomeRoster />
-    </div>
-  );
-}
-
-/** "Ao abrir o app": Início, where I left off, or one of my channels (ADR 0108). */
-function StartChoice() {
-  const { t } = useTranslation();
-  const { org } = useOrg();
-  const channels = useChannels(org.id);
-  const dms = useDms(org.id);
-  const set = useSetStart(org.id);
-  const dmIds = new Set((dms.data ?? []).map((d) => d.channelId));
-  const options = [
-    { value: "home", label: t("home.start.home") },
-    { value: "last", label: t("home.start.last") },
-    ...(channels.data ?? [])
-      .filter((c) => c.isMember && !dmIds.has(c.id))
-      .map((c) => ({ value: `c:${c.id}`, label: `#${c.name}`, group: t("home.start.channels") })),
-  ];
-  const start = org.start;
-  const chosen = start?.page === "channel" ? `c:${start.channelId}` : (start?.page ?? "home");
-  // A channel I'm no longer in opens Início: the choice says so.
-  const value = options.some((o) => o.value === chosen) ? chosen : "home";
-  return (
-    <div className="home-start">
-      <span className="home-start__label" aria-hidden="true">
-        {t("home.start.label")}
-      </span>
-      <Select
-        size="sm"
-        align="end"
-        aria-label={t("home.start.label")}
-        value={value}
-        options={options}
-        onValueChange={(v) =>
-          set.mutate(
-            v.startsWith("c:")
-              ? { page: "channel", channelId: v.slice(2) }
-              : { page: v === "last" ? "last" : "home", channelId: null },
-          )
-        }
-      />
     </div>
   );
 }

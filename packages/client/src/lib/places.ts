@@ -10,7 +10,7 @@ export type Place = (typeof PLACES)[number];
 
 /** What each place opens, under `/org/{orgId}`. */
 export const PLACE_PATHS: Readonly<Record<Place, string>> = {
-  conversations: "/home",
+  conversations: "/conversations",
   portal: "/portal",
   decisions: "/waiting",
   review: "/review",
@@ -19,6 +19,7 @@ export const PLACE_PATHS: Readonly<Record<Place, string>> = {
 
 /** The pages each place holds besides its own, by their first segment under `/org/{orgId}/`. */
 const HELD: Readonly<Record<string, Place>> = {
+  conversations: "conversations",
   home: "conversations",
   c: "conversations",
   dm: "conversations",

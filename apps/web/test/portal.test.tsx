@@ -1036,7 +1036,7 @@ describe("Início: aprovados, aguardando agendamento", () => {
     meWithRole(state, []);
     const org = state.me?.organizations[0];
     if (org) org.permissions = ["read", "post"];
-    const { portal } = await go("home", state);
+    const { portal } = await go("dashboards/home", state);
     expect(portal.items.some((i) => i.title === "Antes e depois" && i.status === "approved")).toBe(true);
     expect(document.querySelector(".home")).toBeTruthy();
     expect(screen().queryByRole("button", { name: "Agendar Antes e depois" })).toBeNull();

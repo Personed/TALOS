@@ -198,7 +198,7 @@ describe("Entrar (e-mail primeiro)", () => {
     await press(/^Continuar(?! com)/);
     await type("Senha", "correct horse");
     await press(/^Authenticate/, 10);
-    expect(router.state.location.pathname).toBe(`/org/${ORG_ID}/home`);
+    expect(router.state.location.pathname).toBe(`/org/${ORG_ID}/team`);
     expect(router.state.location.search).toEqual({});
     // Asked for no agent in particular: Connect for the team (ADR 0160, addendum), whose Claude says it's ready.
     const dialog = screen().getByRole("dialog", { name: "Conectar uma IA para o time" });

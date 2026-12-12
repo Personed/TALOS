@@ -26,7 +26,7 @@ async function go(portal: boolean) {
   const api = createFakeApi(state);
   // A portal client whose key is the #eng group's name: that group is its room.
   if (portal) (fakePortalOf.get(api) as FakePortal).items = [portalItem({ id: "p1", client: "eng", title: "Post" })];
-  await renderApp(`/org/${ORG_ID}/home`, { api });
+  await renderApp(`/org/${ORG_ID}/team`, { api });
   await settle(10);
 }
 
@@ -55,7 +55,7 @@ describe("the groups' part: Grupos, or the person's own word for it, with the cl
       await held;
       return read(orgId);
     };
-    await renderApp(`/org/${ORG_ID}/home`, { api });
+    await renderApp(`/org/${ORG_ID}/team`, { api });
     await settle(10);
     const head = () => nav().querySelector('[data-section="channels"] .sidebar__section-head') as HTMLElement;
     expect(head().textContent).not.toContain("Grupos");
@@ -74,7 +74,7 @@ describe("the groups' part: Grupos, or the person's own word for it, with the cl
     portal.overview = async () => {
       throw new Error("the portal didn't answer");
     };
-    await renderApp(`/org/${ORG_ID}/home`, { api });
+    await renderApp(`/org/${ORG_ID}/team`, { api });
     await settle(10);
     const head = () => nav().querySelector('[data-section="channels"] .sidebar__section-head') as HTMLElement;
     expect(head().querySelector(".sidebar__label--wait")).toBeNull();

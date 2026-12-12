@@ -4,7 +4,6 @@ import {
   dayGroupOf,
   groupByDay,
   headlineNames,
-  homeTarget,
   isExpandable,
   matchesFilter,
   type NotificationPages,
@@ -314,8 +313,7 @@ describe("a board's notices (ADR 0135)", () => {
       search: { widget: "w1" },
     });
     if (!target) throw new Error("no target");
-    expect(homeTarget(target, "d1")).toEqual({ to: "/org/$orgId/home", search: { widget: "w1" } });
-    expect(homeTarget(target, "other")).toBe(target);
+    // A home board has no special route anymore: it opens as the dashboard target above.
     expect(targetPath("o", target)).toBe("/org/o/dashboards/d1?widget=w1");
     // Without a board, the boards.
     expect(openTarget(notification({ id: "b", kind: "dashboard_proposal" }))).toEqual({ to: "/org/$orgId/dashboards" });

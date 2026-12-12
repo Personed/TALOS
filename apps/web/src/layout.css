@@ -4235,7 +4235,7 @@ html:not([data-pointer]) .channel-ref:focus-visible {
   height: var(--mediarow-axis);
   font-size: 13px;
 }
-@container (min-width: 480px) {
+@container (min-width: 680px) {
   .level-row > .ac-mediarow__end {
     grid-area: 1 / 4;
   }
@@ -4252,6 +4252,29 @@ html:not([data-pointer]) .channel-ref:focus-visible {
     flex: 1 1 0;
     min-width: max-content;
     padding-inline: var(--space-1);
+  }
+}
+/* From 480 to 679px there can be too little room for the name, its account and a 276px level control on one line.
+   There the level goes under the name, before the row's other lines, and keeps its own width. Under 480px the kit's
+   MediaRow rule already does the same, with the choices sharing the row. */
+@container (min-width: 480px) and (max-width: 679px) {
+  .level-row > .ac-mediarow__end--wrap {
+    grid-area: auto / 1 / auto / -1;
+    order: 1;
+    justify-self: start;
+    flex-wrap: wrap;
+    row-gap: var(--space-2);
+    max-width: 100%;
+    height: auto;
+  }
+  .level-row:has(> .ac-mediarow__end--wrap) > :is(.ac-mediarow__face, .ac-mediarow__head) {
+    --mediarow-axis: var(--mediarow-face);
+  }
+  .level-row > .ac-mediarow__body {
+    order: 2;
+  }
+  .level-row__side {
+    height: var(--mediarow-face);
   }
 }
 /* In a narrow list the level goes right under the name, before the row's other lines, and takes the row's width: its

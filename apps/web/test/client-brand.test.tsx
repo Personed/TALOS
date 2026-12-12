@@ -35,7 +35,7 @@ describe("a client's name and color in the web app (ADR doug-0032)", () => {
     setClientProductName("Padaria Aurora");
     // The render's `useClientLook` reads `me` and the instance; the instance is the one that names a client here.
     const instance = await api.system.instance();
-    await renderApp(`/org/${ORG_ID}/home`, {
+    await renderApp(`/org/${ORG_ID}/team`, {
       api: { ...api, system: { ...api.system, instance: async () => ({ ...instance, client: EXAMPLE }) } },
     });
     // The color reached the page's own highlight variable, and is marked as a client's, so a part of the page that
@@ -50,7 +50,7 @@ describe("a client's name and color in the web app (ADR doug-0032)", () => {
 
   test("a server with no client paints no color and keeps the build's name", async () => {
     const api = createFakeApi(seedState());
-    await renderApp(`/org/${ORG_ID}/home`, { api });
+    await renderApp(`/org/${ORG_ID}/team`, { api });
     expect(styled()).toBe("");
     // No mark: a nested `[data-theme]` keeps the green of its own theme (doug.css).
     expect(marked()).toBe(false);

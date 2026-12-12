@@ -32,6 +32,22 @@ describe("embedded SQLite PostgreSQL compatibility", () => {
     }
   });
 
+  test("a file database uses WAL and non-blocking durability settings", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "talos-sqlite-pragmas-"));
+    try {
+      const handle = openSqliteDatabase(join(dir, "talos.db"));
+      try {
+        expect(handle.sqlite.query("pragma journal_mode").get()).toEqual({ journal_mode: "wal" });
+        expect(handle.sqlite.query("pragma synchronous").get()).toEqual({ synchronous: 1 });
+        expect(handle.sqlite.query("pragma busy_timeout").get()).toEqual({ timeout: 5000 });
+      } finally {
+        await handle.close();
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   test("an existing dougbot.db is adopted as talos.db before a new empty database is created", async () => {
     const dir = mkdtempSync(join(tmpdir(), "talos-sqlite-adopt-"));
     try {

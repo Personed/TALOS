@@ -137,7 +137,7 @@ const savedWidgets = (state: FakeState) =>
 
 describe("My Home as a mural (ADR 0135)", () => {
   test("Waiting on you and Working now are fixed tiles among my widgets, in the board's order", async () => {
-    const { sales, orders, builds } = await open(`/org/${ORG_ID}/home`);
+    const { sales, orders, builds } = await open(`/org/${ORG_ID}/dashboards/home`);
     expect(order()).toEqual(["waiting", sales.id, orders.id, "working", builds.id]);
     // The tiles keep their own sections' names and bodies.
     expect(within(mural()).getByRole("region", { name: "Esperando você" })).toBeTruthy();
@@ -165,7 +165,7 @@ describe("My Home as a mural (ADR 0135)", () => {
   });
 
   test("Resolve runs a failed widget again; Update now runs any", async () => {
-    const { state, builds, sales } = await open(`/org/${ORG_ID}/home`);
+    const { state, builds, sales } = await open(`/org/${ORG_ID}/dashboards/home`);
     await click(within(widget("Tempo de build")).getByRole("button", { name: "Resolver" }));
     await settle(3);
     expect(last(state, "dashboards.refreshWidget")).toEqual([ORG_ID, builds.id]);
@@ -191,7 +191,7 @@ describe("My Home as a mural (ADR 0135)", () => {
       return s;
     };
     // No AI: Conectar, never Resolver (an update would only fail again).
-    const noAi = await open(`/org/${ORG_ID}/home`, stoppedBy("missing_credential"));
+    const noAi = await open(`/org/${ORG_ID}/dashboards/home`, stoppedBy("missing_credential"));
     const card = widget("Tempo de build");
     expect(card.textContent).toContain(
       "Parou depois de 5 falhas seguidas. A última: Ada está sem chave ou plano de IA para trabalhar.",
@@ -203,7 +203,7 @@ describe("My Home as a mural (ADR 0135)", () => {
     cleanup();
 
     // An AI is there again: nothing starts it by itself (it stopped), and Resolver does, never Conectar.
-    const back = await open(`/org/${ORG_ID}/home`, stoppedBy("missing_credential", "ready"));
+    const back = await open(`/org/${ORG_ID}/dashboards/home`, stoppedBy("missing_credential", "ready"));
     await settle(3);
     const ready = widget("Tempo de build");
     expect(ready.textContent).toContain("Parou depois de 5 falhas seguidas. A última: Ada está sem chave");
@@ -215,7 +215,7 @@ describe("My Home as a mural (ADR 0135)", () => {
     cleanup();
 
     // Any other: trying again.
-    const slow = await open(`/org/${ORG_ID}/home`, stoppedBy("timeout"));
+    const slow = await open(`/org/${ORG_ID}/dashboards/home`, stoppedBy("timeout"));
     const again = widget("Tempo de build");
     expect(again.textContent).toContain("Parou depois de 5 falhas seguidas. A última: A atualização demorou demais.");
     expect(within(again).queryByRole("button", { name: "Conectar" })).toBeNull();
@@ -246,7 +246,7 @@ describe("My Home as a mural (ADR 0135)", () => {
       return { s, visits };
     };
     const none = waitingFor("no_ai");
-    const { state } = await open(`/org/${ORG_ID}/home`, none.s);
+    const { state } = await open(`/org/${ORG_ID}/dashboards/home`, none.s);
     const card = widget("Visitas");
     expect(card.textContent).toContain("Ada está sem chave ou plano de IA para trabalhar.");
     expect(card.textContent).toContain("Ada monta o widget assim que uma IA for conectada.");
@@ -261,7 +261,7 @@ describe("My Home as a mural (ADR 0135)", () => {
     const member = waitingFor("no_ai", "not_signed_in");
     const mine = member.s.state.me?.organizations[0];
     if (mine) mine.role = "member";
-    await open(`/org/${ORG_ID}/home`, member.s);
+    await open(`/org/${ORG_ID}/dashboards/home`, member.s);
     const locked = widget("Visitas");
     expect(locked.textContent).toContain("O plano de Ada foi desconectado.");
     expect(locked.textContent).toContain(
@@ -272,7 +272,7 @@ describe("My Home as a mural (ADR 0135)", () => {
 
     // The build nobody pressed for (`auto`): the server only queues it.
     const back = waitingFor("ready");
-    const again = await open(`/org/${ORG_ID}/home`, back.s);
+    const again = await open(`/org/${ORG_ID}/dashboards/home`, back.s);
     expect(last(again.state, "dashboards.refreshWidget")).toEqual([ORG_ID, back.visits.id, true]);
     expect(calls(again.state, "dashboards.refreshWidget")).toHaveLength(1);
     expect(widget("Visitas").getAttribute("data-state")).toBe("building");
@@ -296,7 +296,7 @@ describe("My Home as a mural (ADR 0135)", () => {
       })),
     });
     s.state.aiStatus = status("ready");
-    const { state, services } = await open(`/org/${ORG_ID}/home`, s);
+    const { state, services } = await open(`/org/${ORG_ID}/dashboards/home`, s);
     // Read a minute ago, while Ada's plan was still signed in.
     const aiKey = ["org", ORG_ID, "credentials", "ai-status"];
     services.queryClient.setQueryData(aiKey, status("ready"), { updatedAt: Date.now() - 60_000 });
@@ -336,7 +336,7 @@ describe("My Home as a mural (ADR 0135)", () => {
       };
       return s;
     };
-    const { state } = await open(`/org/${ORG_ID}/home`, onPlan());
+    const { state } = await open(`/org/${ORG_ID}/dashboards/home`, onPlan());
     const card = widget("Resumo");
     expect(card.textContent).toContain("O plano de Doug só atende o próprio dono, então não atualiza widgets.");
     expect(calls(state, "dashboards.refreshWidget")).toEqual([]);
@@ -348,7 +348,7 @@ describe("My Home as a mural (ADR 0135)", () => {
     const member = onPlan();
     const mine = member.state.me?.organizations[0];
     if (mine) mine.role = "member";
-    await open(`/org/${ORG_ID}/home`, member);
+    await open(`/org/${ORG_ID}/dashboards/home`, member);
     const locked = widget("Resumo");
     expect(within(locked).queryByRole("button", { name: "Conectar" })).toBeNull();
     expect(locked.textContent).toContain(
@@ -359,7 +359,7 @@ describe("My Home as a mural (ADR 0135)", () => {
   test("a refresh that waits says what for and stands still; Update now on it says why it can't go sooner", async () => {
     const s = setup();
     Object.assign(s.sales, { status: "updating", wait: waitOf({ resetsAt: soon(90) }) });
-    const { state } = await open(`/org/${ORG_ID}/home`, s);
+    const { state } = await open(`/org/${ORG_ID}/dashboards/home`, s);
     const card = widget("Vendas hoje");
     expect(card.getAttribute("data-state")).toBe("ok");
     expect(card.getAttribute("aria-busy")).toBeNull();
@@ -380,7 +380,7 @@ describe("My Home as a mural (ADR 0135)", () => {
     const s = setup();
     const wait = waitOf({ code: "usage_pause", resetsAt: soon(90), canContinue: true });
     Object.assign(s.sales, { status: "updating", wait });
-    const { state } = await open(`/org/${ORG_ID}/home`, s);
+    const { state } = await open(`/org/${ORG_ID}/dashboards/home`, s);
     await click(within(widget("Vendas hoje")).getByRole("button", { name: "Continuar agora" }));
     await settle(3);
     expect(last(state, "dashboards.refreshWidget")).toEqual([ORG_ID, s.sales.id]);
@@ -391,7 +391,7 @@ describe("My Home as a mural (ADR 0135)", () => {
   test("Continue now is greyed for an editor who may not continue it, and says who may", async () => {
     const s = setup();
     Object.assign(s.sales, { status: "updating", wait: waitOf({ code: "usage_pause", resetsAt: soon(90) }) });
-    const { state } = await open(`/org/${ORG_ID}/home`, s);
+    const { state } = await open(`/org/${ORG_ID}/dashboards/home`, s);
     const go = within(widget("Vendas hoje")).getByRole("button", { name: "Continuar agora" });
     expect(go.hasAttribute("disabled")).toBe(true);
     expect(go.getAttribute("title")).toBe("Só quem pediu, o dono do agente ou um admin pode continuar agora");
@@ -404,7 +404,7 @@ describe("My Home as a mural (ADR 0135)", () => {
     const s = setup();
     const wait = waitOf({ scope: "region", model: "DeepSeek V4 Pro", resetsAt: soon(90) });
     Object.assign(s.sales, { status: "updating", wait });
-    await open(`/org/${ORG_ID}/home`, s);
+    await open(`/org/${ORG_ID}/dashboards/home`, s);
     const line = widget("Vendas hoje").querySelector(".wg__wait");
     expect(line?.textContent).toContain("O DeepSeek V4 Pro precisa da região Global ligada no OpenCode");
     expect(line?.textContent).not.toContain("renovar");
@@ -416,12 +416,12 @@ describe("My Home as a mural (ADR 0135)", () => {
   test("in line for its computer: at work at first, then, ten minutes in, it says it waits for room", async () => {
     const s = setup();
     Object.assign(s.sales, { status: "updating", wait: waitOf({ code: "busy", source: null, since: ago(2) }) });
-    await open(`/org/${ORG_ID}/home`, s);
+    await open(`/org/${ORG_ID}/dashboards/home`, s);
     expect(widget("Vendas hoje").getAttribute("data-state")).toBe("updating");
     expect(widget("Vendas hoje").querySelector(".wg__wait")).toBeNull();
     cleanup();
     Object.assign(s.sales, { wait: waitOf({ code: "busy", source: null, since: ago(11) }) });
-    await open(`/org/${ORG_ID}/home`, s);
+    await open(`/org/${ORG_ID}/dashboards/home`, s);
     expect(widget("Vendas hoje").getAttribute("data-state")).toBe("ok");
     expect(widget("Vendas hoje").querySelector(".wg__wait")?.textContent).toContain(
       "Esperando vaga no computador de Ada",
@@ -429,7 +429,7 @@ describe("My Home as a mural (ADR 0135)", () => {
   });
 
   test("Organize: size, grip arrows and drag, each saved at once; Remove takes it off", async () => {
-    const { state, home, sales, orders, builds } = await open(`/org/${ORG_ID}/home`);
+    const { state, home, sales, orders, builds } = await open(`/org/${ORG_ID}/dashboards/home`);
     await click(within(mural()).getByRole("button", { name: "Organizar" }));
     // The fixed tiles say so; widgets show their size, remove and grip instead of their actions.
     expect(within(mural()).getAllByText("Fixo")).toHaveLength(2);
@@ -501,7 +501,7 @@ describe("My Home as a mural (ADR 0135)", () => {
   });
 
   test("Remove from a card's menu asks first; Cancel keeps the widget", async () => {
-    const { state } = await open(`/org/${ORG_ID}/home`);
+    const { state } = await open(`/org/${ORG_ID}/dashboards/home`);
     await act(async () =>
       fireEvent.pointerDown(within(widget("Tempo de build")).getByRole("button", { name: "Mais" }), {
         button: 0,
@@ -522,7 +522,7 @@ describe("My Home as a mural (ADR 0135)", () => {
   });
 
   test("Organize with the keys: Space picks a widget up, the arrows carry it, Enter drops it and saves", async () => {
-    const { state, sales, orders, builds } = await open(`/org/${ORG_ID}/home`);
+    const { state, sales, orders, builds } = await open(`/org/${ORG_ID}/dashboards/home`);
     await click(within(mural()).getByRole("button", { name: "Organizar" }));
     const grip = gripIn("Pedidos por status");
     grip.focus();
@@ -557,7 +557,7 @@ describe("My Home as a mural (ADR 0135)", () => {
   });
 
   test("Organize: Esc while dragging sends the widget back and saves nothing", async () => {
-    const { state, sales, orders, builds } = await open(`/org/${ORG_ID}/home`);
+    const { state, sales, orders, builds } = await open(`/org/${ORG_ID}/dashboards/home`);
     await click(within(mural()).getByRole("button", { name: "Organizar" }));
     layGrid();
     await dragTo(cellOf(builds.id), 110, 380);
@@ -614,7 +614,7 @@ describe("a widget's side panel", () => {
         costUsd: null,
       },
     ]);
-    const { state, router, sales } = await open(`/org/${ORG_ID}/home`, s);
+    const { state, router, sales } = await open(`/org/${ORG_ID}/dashboards/home`, s);
     await click(within(widget("Vendas hoje")).getByRole("button", { name: "Vendas hoje" }));
     await settle(4);
     expect((router.state.location.search as { widget?: string }).widget).toBe(sales.id);
@@ -654,7 +654,7 @@ describe("a widget's side panel", () => {
 
   test("its title is renamed in place: Enter saves, Esc cancels and keeps the panel open", async () => {
     const s = setup();
-    const { state } = await open(`/org/${ORG_ID}/home?widget=${s.sales.id}`, s);
+    const { state } = await open(`/org/${ORG_ID}/dashboards/home?widget=${s.sales.id}`, s);
     const panel = screen().getByRole("dialog", { name: "Vendas hoje" });
     await click(within(panel).getByRole("button", { name: "Renomear" }));
     const field = within(panel).getByRole("textbox", { name: "Título do widget" }) as HTMLInputElement;
@@ -685,14 +685,14 @@ describe("a widget's side panel", () => {
       format: "line",
       layout: { position: 5, w: 2, h: 1 },
     });
-    await open(`/org/${ORG_ID}/home`, s);
+    await open(`/org/${ORG_ID}/dashboards/home`, s);
     expect(within(mural()).queryByRole("article", { name: "ultimas visitas no site" })).toBeNull();
     expect(within(mural()).getByRole("article", { name: "Linha" }).getAttribute("data-state")).toBe("building");
   });
 
   test("opened by its address; Remove takes it off My Home and closes", async () => {
     const s = setup();
-    const { state } = await open(`/org/${ORG_ID}/home?widget=${s.orders.id}`, s);
+    const { state } = await open(`/org/${ORG_ID}/dashboards/home?widget=${s.orders.id}`, s);
     const panel = screen().getByRole("dialog", { name: "Pedidos por status" });
     await click(within(panel).getByRole("button", { name: "Tirar do Início" }));
     await settle(3);
@@ -755,7 +755,7 @@ describe("a board's notices in Waiting on you", () => {
 
   test("each with what can be done right there: Publish or Keep only for me, Open widget, Resolve", async () => {
     const s = noticed();
-    const { state, router } = await open(`/org/${ORG_ID}/home`, s);
+    const { state, router } = await open(`/org/${ORG_ID}/dashboards/home`, s);
     const waiting = within(mural()).getByRole("region", { name: "Esperando você" });
     const rows = within(waiting).getAllByRole("listitem");
     const text = rows.map((r) => r.textContent ?? "");
@@ -784,7 +784,7 @@ describe("a board's notices in Waiting on you", () => {
     expect(alert.querySelector(".home-row__act")?.textContent).toBe("Abrir widget");
     await click(within(alert).getByRole("button"));
     await settle(4);
-    expect(router.state.location.pathname).toBe(`/org/${ORG_ID}/home`);
+    expect(router.state.location.pathname).toBe(`/org/${ORG_ID}/dashboards/home`);
     expect((router.state.location.search as { widget?: string }).widget).toBe(s.sales.id);
     expect(screen().getByRole("dialog", { name: "Vendas hoje" })).toBeTruthy();
     // Opening keeps it in Waiting on you: only its right click's "Marcar como lido" takes it out.

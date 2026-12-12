@@ -844,6 +844,7 @@ describe("Equipe (ADR 0148)", () => {
   test("Governança e uso: Settings' use per person, with the way to Settings", async () => {
     await go("team?view=list");
     await view("Governança e uso");
+    await settle(2);
     const usage = screen().getByRole("region", { name: "Governança e uso" });
     expect(
       within(usage)
