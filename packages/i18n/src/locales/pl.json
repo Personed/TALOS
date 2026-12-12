@@ -8643,7 +8643,9 @@
       "minimax": "Wklej cały klucz MiniMax, bez spacji. Klucze zaczynające się od sk-cp- należą do planu i tu nie działają.",
       "openrouter": "Klucze OpenRouter zaczynają się od sk-or-v1-. Sprawdź go i wklej ponownie.",
       "commandcode": "Wklej cały klucz Command Code, bez spacji. Sprawdź go i wklej ponownie.",
-      "opendesign": "Wklej cały klucz OpenDesign, bez spacji. Sprawdź go i wklej ponownie."
+      "opendesign": "Wklej cały klucz OpenDesign, bez spacji. Sprawdź go i wklej ponownie.",
+      "nvidia": "Klucze NVIDIA NIM zaczynają się od nvapi-. Sprawdź go i wklej ponownie.",
+      "subq": "Wklej cały klucz SubQ, bez spacji. Sprawdź go i wklej ponownie."
     },
     "keyFromOther": "Jest od innego dostawcy?",
     "anthropicWorkspace": "ID przestrzeni roboczej w Claude Console",

@@ -8322,7 +8322,9 @@
       "minimax": "Collez la clé MiniMax entière, sans espaces. Les clés qui commencent par sk-cp- appartiennent à l'abonnement et ne fonctionnent pas ici.",
       "openrouter": "Les clés OpenRouter commencent par sk-or-v1-. Vérifiez-la et collez-la de nouveau.",
       "commandcode": "Collez la clé Command Code entière, sans espaces. Vérifiez-la et collez-la de nouveau.",
-      "opendesign": "Collez la clé OpenDesign entière, sans espaces. Vérifiez-la et collez-la de nouveau."
+      "opendesign": "Collez la clé OpenDesign entière, sans espaces. Vérifiez-la et collez-la de nouveau.",
+      "nvidia": "Les clés NVIDIA NIM commencent par nvapi-. Vérifiez-la et collez-la de nouveau.",
+      "subq": "Collez la clé SubQ entière, sans espaces. Vérifiez-la et collez-la de nouveau."
     },
     "keyFromOther": "Elle vient d'un autre fournisseur ?",
     "anthropicWorkspace": "ID d'espace de travail de la Claude Console",

@@ -74,6 +74,9 @@ export const PROVIDERS = {
   // Inception's Mercury over plain Chat Completions: the navigator's first model on the server's key
   // (docs/adr/doug-0062-doug-server-browser.md, addendum 2026-12-09), never an agent's.
   inception: { label: "Inception", protocol: "chat", baseURL: "https://api.inceptionlabs.ai/v1" },
+  // NVIDIA's hosted NIM catalog and SubQ both speak OpenAI-compatible Chat Completions.
+  nvidia: { label: "NVIDIA NIM", protocol: "chat", baseURL: "https://integrate.api.nvidia.com/v1" },
+  subq: { label: "SubQ", protocol: "chat", baseURL: "https://api.subq.ai/v1" },
   // A workspace's own endpoint (ADR 0146): its address, API style and models live on its credential (`custom.ts`).
   custom: { label: "Other provider", protocol: "custom" },
 } as const satisfies Record<string, ProviderInfo>;
@@ -157,6 +160,11 @@ const DEEPSEEK_PEAK = [
 
 // The efforts OpenDesign Go lists for its models, highest first.
 const OPENDESIGN_EFFORTS = ["max", "high", "low"] as const;
+
+// NVIDIA offers these hosted API-catalog models on a free endpoint; calls count tokens and cost 0 while it does.
+const NVIDIA_FREE: TokenPrices = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
+// SubQ lists Savant as free in preview at every prompt length.
+const SUBQ_FREE: TokenPrices = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
 
 export const MODEL_CATALOG: Record<string, ModelInfo> = {
   // Claude Fable 5.2, Fable 5.1's successor at a lower price: $8 / $0.20 / $10 / $40 across its whole 1M-token
@@ -818,6 +826,74 @@ export const MODEL_CATALOG: Record<string, ModelInfo> = {
     efforts: OPENDESIGN_EFFORTS,
     serverSideFallback: false,
     structuredOutput: false,
+  },
+  // NVIDIA NIM's hosted catalog (build.nvidia.com, 2026-12): tool-calling chat models over Chat Completions.
+  // Their pages list a free endpoint, so these rows count tokens at zero cost.
+  "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b": {
+    provider: "nvidia",
+    label: "Nemotron 3.5 Lightning 30B",
+    prices: NVIDIA_FREE,
+    contextWindow: 1_000_000,
+    maxOutputTokens: 32_768,
+    serverSideFallback: false,
+    reasoning: true,
+    cheap: true,
+    router: true,
+    tier: "small",
+    recommended: true,
+  },
+  "nvidia:moonshotai/kimi-k3.1-pro": {
+    provider: "nvidia",
+    label: "Kimi K3.1 Pro",
+    prices: NVIDIA_FREE,
+    contextWindow: 1_048_576,
+    serverSideFallback: false,
+    reasoning: true,
+    efforts: ["max", "high", "low"],
+    tier: "medium",
+  },
+  "nvidia:nvidia/nemotron-3-ultra-550b-a55b": {
+    provider: "nvidia",
+    label: "Nemotron 3 Ultra 550B",
+    prices: NVIDIA_FREE,
+    contextWindow: 1_000_000,
+    serverSideFallback: false,
+    reasoning: true,
+    leastThinking: "off",
+    efforts: ["high", "medium", "none"],
+    structuredOutput: false,
+    tier: "large",
+  },
+  "nvidia:z-ai/glm-5.3-flash": {
+    provider: "nvidia",
+    label: "GLM-5.3 Flash",
+    prices: NVIDIA_FREE,
+    contextWindow: 1_048_576,
+    serverSideFallback: false,
+    reasoning: true,
+  },
+  "nvidia:minimaxai/minimax-m3.1-flash": {
+    provider: "nvidia",
+    label: "MiniMax M3.1 Flash",
+    prices: NVIDIA_FREE,
+    contextWindow: 262_000,
+    serverSideFallback: false,
+    reasoning: true,
+    efforts: ["max", "xhigh", "high", "medium", "low"],
+  },
+  // SubQ Savant 1.4 (preview): Chat Completions/Responses, 4M context, tools and structured output. It always
+  // reasons; the adapter maps our effort scale to its low/high/max values.
+  "subq-savant-1.4": {
+    provider: "subq",
+    label: "SubQ Savant 1.4",
+    prices: SUBQ_FREE,
+    contextWindow: 4_000_000,
+    serverSideFallback: false,
+    reasoning: true,
+    efforts: ["max", "high", "low"],
+    cheap: true,
+    recommended: true,
+    tier: "medium",
   },
 };
 

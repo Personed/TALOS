@@ -88,7 +88,7 @@ export const PROVIDERS = [
   {
     id: "zai",
     label: "Z.ai",
-    pattern: /^(?!sk-|AQ\.|AIza)[A-Za-z0-9._-]{16,}$/,
+    pattern: /^(?!sk-|nvapi-|AQ\.|AIza)[A-Za-z0-9._-]{16,}$/,
     site: "z.ai/manage-apikey/apikey-list",
     plans: true,
   },
@@ -96,7 +96,7 @@ export const PROVIDERS = [
     id: "minimax",
     label: "MiniMax",
     // `sk-cp-` keys are its coding plan's.
-    pattern: /^(?!sk-ant-|sk-cp-|sk-or-|AQ\.|AIza)[A-Za-z0-9._-]{16,}$/,
+    pattern: /^(?!sk-ant-|sk-cp-|sk-or-|nvapi-|AQ\.|AIza)[A-Za-z0-9._-]{16,}$/,
     site: "platform.minimax.io/user-center/basic-information/interface-key",
     plans: true,
   },
@@ -113,6 +113,19 @@ export const PROVIDERS = [
     label: "OpenDesign",
     site: "open-design.ai/cloud/dashboard",
     privacy: true,
+  },
+  {
+    id: "nvidia",
+    label: "NVIDIA NIM",
+    placeholder: "nvapi-…",
+    pattern: /^nvapi-[A-Za-z0-9_-]{16,}$/,
+    site: "build.nvidia.com/settings/api-keys",
+    privacy: true,
+  },
+  {
+    id: "subq",
+    label: "SubQ",
+    site: "console.subq.ai/api-keys",
   },
 ] as const satisfies readonly ProviderEntry[];
 

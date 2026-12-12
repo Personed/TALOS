@@ -8311,7 +8311,9 @@
       "minimax": "Pega la clave completa de MiniMax, sin espacios. Las claves que empiezan con sk-cp- son del plan y no funcionan aquí.",
       "openrouter": "Las claves de OpenRouter empiezan con sk-or-v1-. Revísala y pégala de nuevo.",
       "commandcode": "Pega la clave completa de Command Code, sin espacios. Revísala y pégala de nuevo.",
-      "opendesign": "Pega la clave completa de OpenDesign, sin espacios. Revísala y pégala de nuevo."
+      "opendesign": "Pega la clave completa de OpenDesign, sin espacios. Revísala y pégala de nuevo.",
+      "nvidia": "Las claves de NVIDIA NIM empiezan con nvapi-. Revísala y pégala de nuevo.",
+      "subq": "Pega la clave completa de SubQ, sin espacios. Revísala y pégala de nuevo."
     },
     "keyFromOther": "¿Es de otro proveedor?",
     "anthropicWorkspace": "ID del espacio de trabajo de Claude Console",
