@@ -850,11 +850,17 @@ async function boot(
   // before the hold below exists: declared first, nothing is held until it is made (ADR doug-0005).
   let restartHold: ReturnType<typeof createRestartHold> | undefined;
   // Each workspace's own computer on this host (docs/adr/doug-0068-agent-as-cli-session.md, addendum 2026-11-27).
+  // A server-hosted runner is on this same host: where the HTTP listener covers loopback, it dials the server
+  // directly instead of going out through the public edge and back (Vertra's included). A custom bind that excludes
+  // loopback keeps the public URL.
+  const loopbackSandboxUrl = ["0.0.0.0", "::", "127.0.0.1", "localhost"].includes(config.HOST)
+    ? `http://127.0.0.1:${config.PORT}`
+    : config.PUBLIC_URL;
   const sandboxes =
     config.MACHINE_PROVISIONING === "server"
       ? createProcessSandboxLauncher({
           root: config.SERVER_SANDBOX_DIR,
-          serverUrl: config.PUBLIC_URL,
+          serverUrl: loopbackSandboxUrl,
           command: config.SERVER_SANDBOX_RUNNER.split(/\s+/).filter(Boolean),
           log: (line) => log.info(line),
         })

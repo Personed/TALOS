@@ -34,6 +34,9 @@ describe("Vertra unified-service template", () => {
       "WHATSAPP_HOOK_URL: http://127.0.0.1:80",
       "WHATSAPP_GATEWAY_EXECUTABLE: /app/whatsmeow-gateway",
       "WHATSAPP_GATEWAY_DATA_DIR: /app/data",
+      "MACHINE_PROVISIONING: server",
+      "SERVER_SANDBOX_DIR: /app/data/sandboxes",
+      "SERVER_SANDBOX_RUNNER: bun /app/apps/web/dist/runner/agentes-runner.mjs",
       'WHATSAPP_GATEWAY_KEY: "{{secrets.whatsapp_gateway_key}}"',
       "TALOS_PREBUILT_URL: https://github.com/Personed/TALOS/releases/download/vertra-latest/talos-vertra-prebuilt-linux-x64.tar.gz",
     ]) {
@@ -47,7 +50,7 @@ describe("Vertra unified-service template", () => {
     expect(env).not.toMatch(/^ {6}(PORT|HOST|NODE_ENV|HOME|USER|PATH):/m);
     expect(template).toContain("start: PORT=80 ./talos-server");
     expect(template).toContain("build: sh scripts/vertra-build.sh");
-    expect(template).toContain("version: 1.5.0");
+    expect(template).toContain("version: 1.6.0");
     expect(template).toContain("ram: { min: 512, recommended: 1024, max: 2048 }");
   });
 
@@ -55,6 +58,7 @@ describe("Vertra unified-service template", () => {
     const build = readFileSync(resolve(root, "scripts/vertra-build.sh"), "utf8");
     expect(build).toContain("gateway_out=$" + "{2:-/app/whatsmeow-gateway}");
     expect(build.indexOf("TALOS_PREBUILT_URL")).toBeLessThan(build.indexOf("go_bin=$(command -v go || true)"));
+    expect(build).toContain("apps/web/dist/runner/agentes-runner.mjs");
     expect(build).toContain("$TALOS_PREBUILT_URL.sha256");
     expect(build).toContain('sha256sum "$archive"');
     expect(build).toContain("exit 0");

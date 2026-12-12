@@ -88,7 +88,7 @@ import { reapRoutineRuns } from "@talos/engine/routine-ledger";
 import { fireDueRoutines } from "@talos/engine/routines";
 import { sweepEndedInboxes } from "@talos/engine/run-inbox";
 import { expireSecretRequests } from "@talos/engine/secrets";
-import { provisionServerSandboxes } from "@talos/engine/server-sandbox";
+import { provisionServerSandboxes, reconcileServerSandboxes } from "@talos/engine/server-sandbox";
 import { enqueueSkillUpdates } from "@talos/engine/skill-updates";
 import { sweepStalledRuns } from "@talos/engine/team-incidents";
 import { enqueueVaultSyncs } from "@talos/engine/vault/sync";
@@ -291,6 +291,8 @@ export const WORKER_INTERVALS_MS = {
   cliSessions: 60_000,
   /** Workspaces waiting for the computer this server starts for them (`MACHINE_PROVISIONING=server`). */
   serverSandboxes: 30_000,
+  /** Server-hosted workspace computers wake quickly when wanted and sleep once idle. */
+  serverSandboxSleep: 2_000,
   /** Feedback files their purge job missed (it failed for good, or its row went first). */
   feedbackFiles: 6 * 3600_000,
   /** Wiki pages in the trash past 30 days are removed with their history. */
@@ -675,6 +677,16 @@ export function startWorkers(deps: WorkerDeps) {
     every("serverSandboxes", WORKER_INTERVALS_MS.serverSandboxes, async () => {
       const { started } = await provisionServerSandboxes({ db, launcher: sandboxes });
       if (started.length > 0) log.info("workspace computers started on this server", { workspaces: started.length });
+    });
+    every("serverSandboxSleep", WORKER_INTERVALS_MS.serverSandboxSleep, async () => {
+      const { slept, waking, errors } = await reconcileServerSandboxes({
+        db,
+        launcher: sandboxes,
+        pubsub: deps.pubsub,
+      });
+      if (slept.length > 0) log.info("idle workspace computers put to sleep", { workspaces: slept.length });
+      if (waking.length > 0) log.info("workspace computers waking", { workspaces: waking.length });
+      for (const error of errors) log.warn("workspace computer sleep/wake failed", { error });
     });
   }
 

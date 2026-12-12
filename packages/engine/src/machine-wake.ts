@@ -76,12 +76,14 @@ export async function setMachineStandby(
  * running on it, something an agent keeps running on it (a live hold, ADR 0176), someone in control of one of its
  * agents' screens, or someone wanting it in the last `WANTED_BUSY_MS`.
  * Last used: the latest of the workspace's runs and this computer's tasks (of the last 7 days), `wanted_at`, and its
- * people's last visit. One query.
+ * people's last visit. One query. `includeVisits: false` leaves the visits out for the server-hosted computer's own
+ * sleep control, where using the app elsewhere must not keep the computer awake.
  */
 export async function machineActivity(
   db: Database,
   machine: Pick<MachineRow, "id" | "orgId">,
   now = new Date(),
+  options: { includeVisits?: boolean } = {},
 ): Promise<{ busy: boolean; lastUsedAt: Date | null }> {
   const { id, orgId } = machine;
   const since = sql`${new Date(now.getTime() - ACTIVITY_WINDOW_MS).toISOString()}::timestamptz`;
@@ -117,7 +119,9 @@ export async function machineActivity(
     .where(eq(machines.id, id));
   if (!row) return { busy: false, lastUsedAt: null };
   const wanted = row.wantedAt !== null && now.getTime() - row.wantedAt.getTime() < WANTED_BUSY_MS;
-  const times = [row.runAt, row.taskAt, row.wantedAt, row.seenAt].filter((d): d is Date => d !== null);
+  const times = [row.runAt, row.taskAt, row.wantedAt, ...(options.includeVisits === false ? [] : [row.seenAt])].filter(
+    (d): d is Date => d !== null,
+  );
   return {
     busy: row.working === true || (row.working as unknown) === 1 || (row.working as unknown) === "t" || wanted,
     lastUsedAt: times.length ? new Date(Math.max(...times.map((d) => d.getTime()))) : null,
