@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { type MachineReplies, type MachineRequest, type RealtimeEvent, ROUTE_PROTOCOL } from "@talos/adapters";
 import { eq, schema } from "@talos/db";
+import { isKnownModel } from "@talos/providers";
 import {
   createAgent,
   createCredential,
@@ -533,6 +534,20 @@ describe("Jev and the small model", () => {
       .set({ routerModel: "gpt-6-luna" })
       .where(eq(schema.organizationSettings.orgId, f.org.id));
     expect(await smallModelFor(f, f.org.id)).toBe("claude-haiku-5-5");
+  });
+
+  test("an NVIDIA-only workspace routes with Nemotron Lightning, never an OpenRouter model of the same upstream id", async () => {
+    f = await setup();
+    await f.db.update(schema.providerCredentials).set({ revokedAt: new Date() });
+    await createCredential(f.db, f.keyWrapper, f.owner.id, f.org.id, {
+      provider: "nvidia",
+      label: "nvidia",
+      apiKey: "nvapi-test-key-123456",
+      makeDefault: true,
+    });
+    expect(await smallModelFor(f, f.org.id)).toBe("nvidia:nvidia/nemotron-3.5-lightning-30b-a3b");
+    expect(isKnownModel("z-ai/glm-5.3-flash")).toBe(false);
+    expect(isKnownModel("nvidia:z-ai/glm-5.3-flash")).toBe(true);
   });
 
   test("Kimi alone: no model call, and the rules decide", async () => {

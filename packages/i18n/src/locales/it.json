@@ -8340,7 +8340,9 @@
       "minimax": "Incolla tutta la chiave MiniMax, senza spazi. Le chiavi che iniziano con sk-cp- sono del piano e qui non funzionano.",
       "openrouter": "Le chiavi OpenRouter iniziano con sk-or-v1-. Controllala e incollala di nuovo.",
       "commandcode": "Incolla tutta la chiave Command Code, senza spazi. Controllala e incollala di nuovo.",
-      "opendesign": "Incolla tutta la chiave OpenDesign, senza spazi. Controllala e incollala di nuovo."
+      "opendesign": "Incolla tutta la chiave OpenDesign, senza spazi. Controllala e incollala di nuovo.",
+      "nvidia": "Le chiavi NVIDIA NIM iniziano con nvapi-. Controllala e incollala di nuovo.",
+      "subq": "Incolla tutta la chiave SubQ, senza spazi. Controllala e incollala di nuovo."
     },
     "keyFromOther": "È di un altro provider?",
     "anthropicWorkspace": "ID dello spazio di lavoro di Claude Console",

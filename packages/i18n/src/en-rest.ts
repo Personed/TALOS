@@ -3701,6 +3701,8 @@ export const enRest = {
       openrouter: "OpenRouter keys start with sk-or-v1-. Check it and paste it again.",
       commandcode: "Paste the whole Command Code key, with no spaces. Check it and paste it again.",
       opendesign: "Paste the whole OpenDesign key, with no spaces. Check it and paste it again.",
+      nvidia: "NVIDIA NIM keys start with nvapi-. Check it and paste it again.",
+      subq: "Paste the whole SubQ key, with no spaces. Check it and paste it again.",
     },
     keyFromOther: "Is it from another provider?",
     anthropicWorkspace: "Claude Console workspace ID",

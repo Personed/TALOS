@@ -7699,7 +7699,9 @@
       "minimax": "Tempel seluruh kunci MiniMax, tanpa spasi. Kunci yang diawali sk-cp- milik paket dan tidak berfungsi di sini.",
       "openrouter": "Kunci OpenRouter diawali sk-or-v1-. Periksa lalu tempel lagi.",
       "commandcode": "Tempel seluruh kunci Command Code, tanpa spasi. Periksa lalu tempel lagi.",
-      "opendesign": "Tempel seluruh kunci OpenDesign, tanpa spasi. Periksa lalu tempel lagi."
+      "opendesign": "Tempel seluruh kunci OpenDesign, tanpa spasi. Periksa lalu tempel lagi.",
+      "nvidia": "Kunci NVIDIA NIM diawali nvapi-. Periksa lalu tempel lagi.",
+      "subq": "Tempel seluruh kunci SubQ, tanpa spasi. Periksa lalu tempel lagi."
     },
     "keyFromOther": "Dari penyedia lain?",
     "anthropicWorkspace": "ID ruang kerja Claude Console",

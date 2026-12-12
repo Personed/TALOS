@@ -341,7 +341,10 @@ interface Chunk {
 }
 
 type Message =
-  | { role: "system"; content: { type: "text"; text: string; cache_control?: { type: "ephemeral"; ttl?: "1h" } }[] }
+  | {
+      role: "system";
+      content: string | { type: "text"; text: string; cache_control?: { type: "ephemeral"; ttl?: "1h" } }[];
+    }
   | { role: "user"; content: string }
   | { role: "tool"; tool_call_id: string; content: string }
   | {
@@ -370,7 +373,7 @@ export function reasoningFor(
   return best ? { effort: best } : undefined;
 }
 
-function toMessages(request: ModelRequest, claude: boolean): Message[] {
+function toMessages(request: ModelRequest, claude: boolean, compatible: boolean): Message[] {
   const blocks = typeof request.system === "string" ? [{ text: request.system, cache: true }] : request.system;
   const system = blocks
     .filter((b) => b.text.length > 0)
@@ -384,7 +387,10 @@ function toMessages(request: ModelRequest, claude: boolean): Message[] {
           }
         : {}),
     }));
-  const out: Message[] = system.length > 0 ? [{ role: "system", content: system }] : [];
+  // Plain Chat Completions endpoints (NVIDIA's catalog among them) don't all accept the content-part array on a
+  // system message; without Claude's cache breakpoints a plain string is the compatible shape.
+  const systemText = system.map((b) => b.text).join("\n\n");
+  const out: Message[] = system.length === 0 ? [] : [{ role: "system", content: compatible ? systemText : system }];
   // ponytail: images left out for every model; send them once the catalog knows which OpenRouter models read images.
   for (const m of withoutImages(request.messages, request.model)) {
     const parts: ContentBlock[] = typeof m.content === "string" ? [{ type: "text", text: m.content }] : m.content;
@@ -472,21 +478,32 @@ function effortRefusal(error: unknown): { wanted: string; supported: string[] } 
 /** What each endpoint said it takes, per `${baseURL}|${model}`: learned once, so the refusal costs one turn, not every. */
 const effortSupport = new Map<string, readonly string[]>();
 
+/** Chat Completions providers whose effort words differ from ours; undefined leaves the endpoint's default. */
+function compatibleEffort(id: string | undefined, model: string, effort: ModelRequest["effort"]): string | undefined {
+  if (!effort) return undefined;
+  if (id === "inception") return effort === "none" ? "instant" : effort;
+  // Savant always reasons and rejects `none`/`medium`: our weakest two become low, the middle high, the strongest max.
+  if (id === "subq") return { none: "low", low: "low", medium: "high", high: "high", xhigh: "max", max: "max" }[effort];
+  // NVIDIA's Kimi takes low/high/max with no off; Ultra takes none/medium/high; MiniMax's M3.1 Flash documents
+  // low/medium/high/xhigh/max with no off. Lightning's budget control and GLM's default are not `reasoning_effort`.
+  if (id === "nvidia" && model === "moonshotai/kimi-k3.1-pro")
+    return { none: "low", low: "low", medium: "high", high: "high" }[effort];
+  if (id === "nvidia" && model === "nvidia/nemotron-3-ultra-550b-a55b")
+    return { none: "none", low: "medium", medium: "medium", high: "high" }[effort];
+  if (id === "nvidia" && model === "minimaxai/minimax-m3.1-flash") return effort === "none" ? "low" : effort;
+  if (id === "nvidia") return undefined;
+  // Most OpenAI-compatible gateways take Chat Completions' own `reasoning_effort`; `none` is left out because not
+  // every model can turn thinking off.
+  return effort === "none" ? undefined : effort;
+}
+
 function toBody(request: ModelRequest, compatible: boolean, id?: string) {
   const claude = !compatible && isClaude(request.model);
   const reasoning = compatible ? undefined : reasoningFor(request.effort, modelInfo(request.model));
-  // A workspace endpoint (#432): Chat Completions' own `reasoning_effort`, which OpenAI, vLLM, LiteLLM and most gateways
-  // take. `none` is left out, since not every model can turn thinking off, and so is a request with no effort.
-  // Inception's Mercury turns thinking off with its own word, `instant`.
-  const reasoningEffort =
-    compatible && request.effort === "none" && id === "inception"
-      ? "instant"
-      : compatible && request.effort && request.effort !== "none"
-        ? request.effort
-        : undefined;
+  const reasoningEffort = compatible ? compatibleEffort(id, request.model, request.effort) : undefined;
   return {
     model: request.model,
-    messages: toMessages(request, claude),
+    messages: toMessages(request, claude, compatible),
     max_tokens: request.maxTokens,
     stream: true as const,
     ...(request.tools && request.tools.length > 0
@@ -510,8 +527,9 @@ function toBody(request: ModelRequest, compatible: boolean, id?: string) {
           ...(compatible ? {} : { provider: { require_parameters: true } }),
         }
       : {}),
-    // Plain Chat Completions sends usage only when asked.
-    ...(compatible ? { stream_options: { include_usage: true } } : {}),
+    // Plain Chat Completions sends usage only when asked. SubQ documents no `stream_options` field; without one,
+    // its usage is estimated rather than risking a rejected call.
+    ...(compatible && id !== "subq" ? { stream_options: { include_usage: true } } : {}),
     // Claude's automatic caching also covers the growing conversation of a tool loop.
     ...(claude ? { cache_control: { type: "ephemeral" as const } } : {}),
   };
