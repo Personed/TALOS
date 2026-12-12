@@ -54,7 +54,7 @@ if [ -n "${TALOS_PREBUILT_URL:-}" ]; then
 
   mkdir "$prebuilt_tmp/root"
   tar -xzf "$archive" -C "$prebuilt_tmp/root"
-  for required in talos-server whatsmeow-gateway apps/web/dist/index.html; do
+  for required in talos-server whatsmeow-gateway apps/web/dist/index.html apps/web/dist/runner/agentes-runner.mjs; do
     if [ ! -e "$prebuilt_tmp/root/$required" ]; then
       echo "the Vertra prebuilt tarball is missing $required" >&2
       exit 1

@@ -154,7 +154,7 @@ A validação acumulada do serviço unificado usou um diretório temporário no 
 | `GET /qr` com `apikey` | HTTP 200 |
 | Stop do core | gateway filho também encerrou; nenhum processo ficou escutando |
 | Restart no mesmo diretório | `talos.db` e `whatsapp.db` continuaram presentes; core, `/status` e `/qr` voltaram com HTTP 200 |
-| Memória após boot do artefato pré-compilado | 199.983.104 bytes de RSS total (190,8 MiB), ainda abaixo da meta de 200 MiB |
+| Memória após boot do artefato pré-compilado | 199.983.104 bytes de RSS total (190,8 MiB) para core + gateway antes do runner de computador; o runner some quando o computador dorme |
 
 ### Variáveis obrigatórias
 
@@ -167,12 +167,18 @@ A validação acumulada do serviço unificado usou um diretório temporário no 
 
 As demais variáveis do serviço já vêm no manifesto. `PUBLIC_URL` usa `{{app.url}}`; `DATABASE_URL`, `FILES_DIR`, `WHATSAPP_GATEWAY_URL`, `WHATSAPP_HOOK_URL` e `WHATSAPP_GATEWAY_DATA_DIR` apontam para os caminhos internos corretos.
 
+### Computadores dos agentes
+
+Desde o template `1.6.0`, `MACHINE_PROVISIONING=server` faz o próprio serviço provisionar o computador da workspace: nenhum pareamento manual é necessário. O runner usa o bundle já incluído no artefato pré-compilado e guarda seu estado em `/app/data/sandboxes`, portanto sobrevive a restarts no mesmo volume.
+
+Quando os agentes ficam ociosos, o servidor marca o computador como `standby` e encerra o processo do runner, zerando seu consumo de CPU/RAM. Um computador que terminou o primeiro hello e nunca foi usado dorme já no primeiro ciclo; depois de uso, o limite é 5 minutos sem runs, tasks, holds, handoffs ou visualizações do computador. Ao receber uma nova mensagem/tarefa ou abrir a tela do computador, o servidor inicia novamente o runner já pareado; o estado `standby` só sai quando o runner realmente reconecta. Processos que precisam permanecer vivos precisam estar registrados como task/hold do computador; processos soltos deixados por uma execução terminada não impedem o sono.
+
 ### Passo a passo no painel da Vertra
 
 Pré-requisitos: conta com permissão para criar templates privados (plano que inclua imagens Docker personalizadas, conforme a regra atual da Vertra), o GitHub App da Vertra instalado com acesso ao repositório `Personed/TALOS` e um plano com pelo menos 2 GB de RAM máxima por serviço. O template recomenda 1024 MB e pode ser reduzido para 512 MB depois de observado o runtime; nenhum aumento temporário é necessário para build.
 
 1. Na área **Templates** do painel, crie um template privado a partir do repositório `Personed/TALOS` ou vincule esse repositório a um template já criado. O manifesto está na raiz como `vertracloud.template.yaml`; na vinculação GitHub, selecione explicitamente a branch **`deploy/vertra`**, não `main`. Essa branch é gerada pelo workflow depois que este PR entra na `main`.
-2. Confirme que a versão exibida é `1.5.0` ou superior e que o template contém apenas o serviço `talos`. Se uma versão antiga mostrar `talos` + `whatsmeow` como apps independentes, estiver vinculada à `main`, falhar com `ARCHIVE_TOO_LARGE` ou tentar compilar localmente, corrija a branch e publique/adicione uma nova versão antes de fazer deploy.
+2. Confirme que a versão exibida é `1.6.0` ou superior e que o template contém apenas o serviço `talos`. Se uma versão antiga mostrar `talos` + `whatsmeow` como apps independentes, estiver vinculada à `main`, falhar com `ARCHIVE_TOO_LARGE` ou tentar compilar localmente, corrija a branch e publique/adicione uma nova versão antes de fazer deploy.
 3. Clique em usar/fazer deploy do template e nomeie a instalação, por exemplo `talos`.
 4. No serviço `talos`, mantenha os **1024 MB** recomendados. Esse envelope já cabe no plano Starter 2 de 2 GB e não existe mais pico de compilação na instância.
 5. Deixe `talos_secret` e `whatsapp_gateway_key` serem gerados pela plataforma. Se o painel pedir valores, gere segredos novos e longos; não reutilize senhas nem cole esses valores no código.
@@ -225,7 +231,7 @@ curl -X PATCH "https://api.vertracloud.app/v1/apps/$APP_ID/config" \
   -d '{"ram":512}'
 ```
 
-Sem `jq`, copie o `resource_id` do recurso `service_id=talos` no painel ou na resposta do job. O deploy com o template 1.5.0 não precisa de mais de 1024 MB para build; o runtime medido fica abaixo de 200 MiB, mas 512 MB é o mínimo da Vertra para um app publicado na web.
+Sem `jq`, copie o `resource_id` do recurso `service_id=talos` no painel ou na resposta do job. O deploy com o template 1.6.0 não precisa de mais de 1024 MB para build; o runtime medido fica abaixo de 200 MiB, mas 512 MB é o mínimo da Vertra para um app publicado na web.
 
 ### Criar ou atualizar o template pela CLI
 

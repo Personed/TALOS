@@ -13,6 +13,8 @@ function prebuiltArchive(temp: string): string {
   writeFileSync(join(payload, "talos-server"), "#!/bin/sh\necho prebuilt-server\n");
   writeFileSync(join(payload, "whatsmeow-gateway"), "#!/bin/sh\necho prebuilt-gateway\n");
   writeFileSync(join(payload, "apps/web/dist/index.html"), "<html>prebuilt web</html>\n");
+  mkdirSync(join(payload, "apps/web/dist/runner"), { recursive: true });
+  writeFileSync(join(payload, "apps/web/dist/runner/agentes-runner.mjs"), "// prebuilt runner\n");
   chmodSync(join(payload, "talos-server"), 0o755);
   chmodSync(join(payload, "whatsmeow-gateway"), 0o755);
 
@@ -47,6 +49,7 @@ describe("Vertra prebuilt build path", () => {
       expect(readFileSync(serverOut, "utf8")).toContain("prebuilt-server");
       expect(readFileSync(gatewayOut, "utf8")).toContain("prebuilt-gateway");
       expect(readFileSync(join(run, "apps/web/dist/index.html"), "utf8")).toContain("prebuilt web");
+      expect(readFileSync(join(run, "apps/web/dist/runner/agentes-runner.mjs"), "utf8")).toContain("prebuilt runner");
       expect(statSync(serverOut).mode & 0o111).not.toBe(0);
       expect(statSync(gatewayOut).mode & 0o111).not.toBe(0);
       expect(result.stderr).toContain("installed verified Vertra prebuilt binaries");
