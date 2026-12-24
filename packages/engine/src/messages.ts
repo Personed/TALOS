@@ -38,6 +38,7 @@ import {
   publishMessageCreated,
   publishUserEvent,
 } from "./events";
+import { withOwnFileLinks } from "./file-links";
 import { pictureSize } from "./image-size";
 import {
   appAuthorOf,
@@ -769,7 +770,12 @@ export async function insertMessageWithRuns(
   /** A resend (same person and `clientId`): `message` is the one already written; nothing was written now. */
   duplicate: boolean;
 }> {
-  const body = await withNamedMentions(tx, input, input.body.trim());
+  const written = input.body.trim();
+  const body = await withNamedMentions(
+    tx,
+    input,
+    input.author.type === "agent" ? await withOwnFileLinks(tx, input.orgId, written) : written,
+  );
   // Files alone are a message (`meta.artifacts`), and so is a GIF or a sticker (`meta.media`, ADR 0091): the
   // text may be empty then.
   const attached = input.meta?.artifacts;

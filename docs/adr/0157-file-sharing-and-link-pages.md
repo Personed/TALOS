@@ -151,3 +151,20 @@ and one shared with everyone becomes its conversation's alone.
 for its maker; the Drive lists a file not shared with everyone in its private section (`isPrivateArtifact`), and
 Copiar link of one only its maker sees opens the dialog (`onlyItsConversation`). The operator's access explanation
 says `owner` for a Drive file's maker and `workspace` only for one shared with everyone.
+
+## Addendum (2026-12-24) — Links agents give for Drive files
+
+An agent can mistake a Drive file id for a Google Drive id and invent a link. Following that link sends the
+identifier to another service and fails to open the file.
+
+- Tools that save, upload, export or share a file give its address under `PUBLIC_URL` using `fileLinkLine`.
+  A search with one result gives its full link. Longer lists give the common prefix once and the id on each row
+  to keep the response small. The agent is instructed to use only the address supplied by the tool.
+- Before publishing an agent message or routine report, including its card, the engine checks Google file links
+  whose file id is a complete UUID. It substitutes the local link only for an existing, untrashed file in the same
+  workspace. UUIDs elsewhere in the query, in the fragment or inside another id do not qualify. This check needs
+  no Google request. A message without a candidate needs no database lookup.
+- Opening the link follows the existing file permissions (§1) and uses the app's Drive view (§3 and §4).
+  The link contains no storage credential and does not change the file's audience.
+- People's messages stay as written. Live text during generation can still show the original address.
+  Outgoing email and other connected tools rely on the address the agent received.

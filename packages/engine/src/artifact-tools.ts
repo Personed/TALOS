@@ -36,6 +36,7 @@ import {
   updateFolder,
 } from "./drive-folders";
 import type { ModelFile } from "./file-reader";
+import { fileLink, fileLinkLine } from "./message-links";
 import { personBehindCall } from "./requester";
 import { replyThreadOf } from "./runs";
 import { stepOutcomeOf } from "./step-outcome";
@@ -470,7 +471,7 @@ export function createArtifactToolSource(deps: ArtifactDeps): ToolSource {
             drafts: input.drafts === true,
             limit: 30,
           });
-          if (list.length === 0) {
+          if (!list[0]) {
             return {
               content:
                 "No files. Conversations you aren't in aren't listed: if the person gave the file elsewhere, ask them to attach it here.",
@@ -485,7 +486,12 @@ export function createArtifactToolSource(deps: ArtifactDeps): ToolSource {
             const filed = a.folderId ? `in "${paths.get(a.folderId) ?? "?"}"` : "in no folder";
             return `${a.id} "${a.title}" (${a.kind}, v${a.version}, ${when}) — from: ${here}; ${filed}; created by ${names.creator(a)}${draft}`;
           });
-          return { content: lines.join("\n") };
+          // Give the exact link for a single match. For longer lists, send the common prefix once.
+          const link =
+            list.length === 1
+              ? fileLinkLine(ctx.orgId, list[0].id)
+              : `For each file's link, append its id to ${fileLink(ctx.orgId, "")} (never another address).`;
+          return { content: [link, ...lines].join("\n") };
         } catch (error) {
           return failed(error);
         }
@@ -666,9 +672,9 @@ export function createArtifactToolSource(deps: ArtifactDeps): ToolSource {
             from =
               'It came from a DM: a copy was saved here. Say you are bringing it from your private conversation (e.g. "bringing it over from our DM").';
           } else if (result.copied) from = "It came from another conversation: a copy was saved here.";
-          if (result.copied) from += ` ${await fileReach(deps.db, ctx.orgId, a.id)}`;
+          const reach = result.copied ? await fileReach(deps.db, ctx.orgId, a.id) : fileLinkLine(ctx.orgId, a.id);
           return {
-            content: `Shared "${a.title}" (${a.kind}) in this conversation as artifact ${a.id}; its card goes with your reply. ${from}`,
+            content: `Shared "${a.title}" (${a.kind}) in this conversation as artifact ${a.id}; its card goes with your reply. ${from} ${reach}`,
             data: { artifact: { id: a.id, version: a.version, title: a.title } },
           };
         } catch (error) {
