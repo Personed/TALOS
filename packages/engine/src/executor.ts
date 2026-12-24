@@ -3332,7 +3332,9 @@ async function executeRunInner(
             )
             .catch(() => ({ text: "", pageIds: [] as string[], held: false }))
         : Promise.resolve({ text: "", pageIds: [] as string[], held: false }),
-      prof.time("rules", () => rulesForRun(db, run, agent)).catch(() => ({ text: "", itemIds: [] as string[] })),
+      prof
+        .time("rules", () => rulesForRun(db, run, agent, appRun ? "" : trigger?.body))
+        .catch(() => ({ text: "", itemIds: [] as string[] })),
     ]);
     await prof.time("judging", async () => judging);
     const issueId = context.issueId;
