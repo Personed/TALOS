@@ -49,3 +49,11 @@ The service picked is kept with the settings (`provider` in the row's options: `
 - **Up to 6 files show; past 6, the first 5 and a "+ N files" tile** (`filesShown` and `MESSAGE_FILES_SHOWN = 5` in `@talos/client/lib/artifacts`), so "+ 1" never takes the place a sixth tile would.
 - **Web (`PickedFiles.tsx`, `ArtifactViewerModal.tsx`).** Preserving TALOS's pick-option cards (`doug-0055`), non-option attachments fold past 6 to 5 tiles plus a `.artifact-tile--more` button opening the viewer on the first folded file with the message's files as its set. Folded files make no request until opened. `ArtifactViewerModal` preloads details only within `±PRELOAD_AHEAD` (3) of the shown item, and preloads bytes only for adjacent preview images (`isPreviewImage`).
 - **Phone (`MessageFiles.tsx`).** Fold past 5 files (`MESSAGE_FILES_SHOWN`) — or past 3 videos to 2 (`MESSAGE_VIDEOS_SHOWN = 2`) — with a full-width "+ N files" button that opens `/images` when all remaining files are pictures, else reveals them in place. Folded files load nothing until opened.
+
+### Private Vertra Blob Storage (2026-12-24)
+
+The storage test uses a unique text file under `talos-storage-check/` inside the selected prefix. This keeps its four checks usable on stores that reject hidden directories or extensionless names.
+
+For the private bucket at `https://s3.vertracloud.dev` the S3 adapter maps extensionless object names to `.talos.bin` at the transport boundary. A logical name ending in that suffix gets it twice. Reads, ranges, deletions and signed URLs use the same mapping. Listings remove one suffix. The database keeps the original key and the original name and media type stay on the file version. The provider's [path and file rules](https://docs.vertracloud.app/blob/overview) still apply.
+
+Above 100,000,000 bytes the adapter uses [S3 multipart](https://docs.vertracloud.app/blob/s3-compatibility) with one 8 MiB part in flight. The same transport signs requests and enforces outbound restrictions. Before completion, a spooled upload must match the size and digest recorded on arrival. A failed upload requests cancellation of its own multipart session. The workspace keeps its existing storage until the administrator completes the connection test and activates the new destination.
