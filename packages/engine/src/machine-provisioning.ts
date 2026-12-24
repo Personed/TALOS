@@ -45,7 +45,7 @@ export const PROVISIONING_REASONS = ["capacity"] as const;
 export type ProvisioningReason = (typeof PROVISIONING_REASONS)[number];
 export type MachineSpecs = { cpus: number; memoryGb: number; diskGb: number };
 /** `server`: this server starts each workspace's computer itself (`server-sandbox.ts`), listed like `external`'s. */
-export type ProvisioningMode = "off" | "external" | "server" | "kiri";
+export type ProvisioningMode = "off" | "external" | "server" | "kiri" | "docker";
 
 /** A wait longer than this gets the ready email: a spare claimed in seconds doesn't. */
 export const READY_EMAIL_AFTER_MS = 60_000;
@@ -167,7 +167,7 @@ export async function listMachineRequests(
   mode: ProvisioningMode,
   query: { limit: number; cursor?: string },
 ) {
-  if (mode === "off") return { requests: [], next: null };
+  if (mode === "off" || mode === "docker") return { requests: [], next: null };
   const after = query.cursor ? decodeCursor(query.cursor, OrgCursor) : null;
   const rows = await db
     .select({
@@ -794,7 +794,8 @@ export async function computerSetup(
   emails = false,
 ) {
   await requirePermission(db, actorId, orgId, "read");
-  if (mode === "off") return { mode: "pair" as const, ...NO_WAIT, notifyByEmail: false, machineId: null };
+  if (mode === "off" || mode === "docker")
+    return { mode: "pair" as const, ...NO_WAIT, notifyByEmail: false, machineId: null };
   const [row] = await db
     .select({
       provisioning: machineProvisioning,

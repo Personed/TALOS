@@ -806,7 +806,9 @@ async function boot(
       : undefined;
   // A dedicated computer stays Kiri's even when provisioning is later turned off: deletion still has to remove its
   // container and volume. Creating the launcher only builds its configuration; it touches Kiri when a purge runs.
-  const machineComputerPurger = kiriActive && sandboxes ? sandboxes : createKiriComputers();
+  // The Docker pool has no control-plane credentials. Its disks are retired by the operator.
+  const machineComputerPurger =
+    config.MACHINE_PROVISIONING === "docker" ? null : kiriActive && sandboxes ? sandboxes : createKiriComputers();
   const engine = buildEngine({
     db: database.db,
     config,
