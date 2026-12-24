@@ -2355,9 +2355,9 @@ export const envVars = {
     section: "Operator",
   },
   MACHINE_PROVISIONING: {
-    schema: z.enum(["off", "external", "server", "kiri"]).default("off"),
+    schema: z.enum(["off", "external", "server", "kiri", "docker"]).default("off"),
     description:
-      "Where workspaces get their computer. `off` (default): people connect their own computers. `kiri`: each agent gets its own computer in a Kiri container (ADR 0279), stopped while idle so it consumes no CPU or memory and started again when work wants it; set `KIRI_AGENT_IMAGE` and, when the server itself runs in a container, `KIRI_SERVER_URL`. `server`: this server starts one sandboxed runner per workspace on its own host (docs/adr/doug-0068-agent-as-cli-session.md, addendum 2026-11-27), each agent in its own folder and, when the server runs as root on Linux, as its own OS user; set `SERVER_SANDBOX_DIR`. `external`: from a provisioner you run (ADR 0056 §10): every workspace without a ready computer is a request it reads on the operator API, its people see the computer being prepared, and it hands the computer a single-use code to connect with. People may still connect computers of their own under Settings › Devices: agents use them when they name them, but always live on the workspace's computer. `external` needs `OPERATOR_API_TOKEN`; `server`, `external` and `kiri` can't be set with `HOST_COMPUTER_TOKEN`.",
+      "Where workspaces get their computer. `off` (default): people connect their own computers. `docker`: preallocated, isolated computers connect from their own Docker images using `DOCKER_ENROLLMENT_SHA256` (ADR 9015). `kiri`: each agent gets its own computer in a Kiri container (ADR 0279), stopped while idle so it consumes no CPU or memory and started again when work wants it; set `KIRI_AGENT_IMAGE` and, when the server itself runs in a container, `KIRI_SERVER_URL`. `server`: this server starts one sandboxed runner per workspace on its own host (docs/adr/doug-0068-agent-as-cli-session.md, addendum 2026-11-27), each agent in its own folder and, when the server runs as root on Linux, as its own OS user; set `SERVER_SANDBOX_DIR`. `external`: from a provisioner you run (ADR 0056 §10): every workspace without a ready computer is a request it reads on the operator API, its people see the computer being prepared, and it hands the computer a single-use code to connect with. People may still connect computers of their own under Settings › Devices: agents use them when they name them, but always live on the workspace's computer. `external` needs `OPERATOR_API_TOKEN`; `server`, `external`, `docker` and `kiri` can't be set with `HOST_COMPUTER_TOKEN`.",
     section: "Operator",
   },
   SERVER_SANDBOX_DIR: {
@@ -2371,6 +2371,16 @@ export const envVars = {
     description:
       "With `MACHINE_PROVISIONING=server`: the runner command this server starts for each workspace (the same runner people install, the same protocol).",
     section: "Operator",
+  },
+  DOCKER_ENROLLMENT_SHA256: {
+    schema: z
+      .string()
+      .regex(/^[a-f0-9]{64}(,[a-f0-9]{64})*$/)
+      .optional(),
+    description:
+      "With `MACHINE_PROVISIONING=docker`, comma-separated SHA-256 digests of the one-time codes for dedicated computers. Give each computer only its own code. See docs/deploy-vertra-cloud.md.",
+    section: "Sandbox",
+    secret: true,
   },
   KIRI_SOCKET: {
     schema: z.string().min(1).default("/run/kiri/docker.sock"),

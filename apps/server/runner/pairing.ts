@@ -352,7 +352,15 @@ export async function redeemIssuedCode(
   opts: Parameters<typeof pollDeviceToken>[2] = {},
 ): Promise<DeviceGrant> {
   // The server's whole lifetime for a code: it was issued earlier, so the real expiry can be sooner.
-  const issued: DeviceCode = { deviceCode: code, userCode: "", verificationUrl: "", expiresIn: 600, interval: 2 };
+  // Pre-allocated Docker computers may wait for the owner's first agent. Leave room for other device polls.
+  const docker = /^tdk1_\d{13}_[a-f0-9]{64}$/.test(code);
+  const issued: DeviceCode = {
+    deviceCode: code,
+    userCode: "",
+    verificationUrl: "",
+    expiresIn: docker ? 86400 : 600,
+    interval: docker ? 20 : 2,
+  };
   try {
     return await pollDeviceToken(server, issued, opts);
   } catch (err) {

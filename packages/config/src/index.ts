@@ -164,6 +164,18 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       "HOST_COMPUTER_TOKEN can't be set with MACHINE_PROVISIONING=server or kiri: this server already starts the workspace's agent computers",
     ]);
   }
+  if (config.MACHINE_PROVISIONING === "docker") {
+    if (!config.DOCKER_ENROLLMENT_SHA256)
+      throw new ConfigError(["MACHINE_PROVISIONING=docker needs DOCKER_ENROLLMENT_SHA256"]);
+    if (config.HOST_COMPUTER_TOKEN || config.ALLOW_SIGNUP || config.REMOTE_SANDBOX !== "off") {
+      throw new ConfigError([
+        "Dedicated Docker computers require private sign-up, no HOST_COMPUTER_TOKEN and REMOTE_SANDBOX=off",
+      ]);
+    }
+    const hashes = config.DOCKER_ENROLLMENT_SHA256.split(",");
+    if (new Set(hashes).size !== hashes.length)
+      throw new ConfigError(["Every Docker computer needs a distinct enrollment code"]);
+  }
   if (config.MACHINE_PROVISIONING === "external" && config.HOST_COMPUTER_TOKEN) {
     throw new ConfigError([
       "HOST_COMPUTER_TOKEN can't be set with MACHINE_PROVISIONING=external: every workspace gets its own computer, and no other computer joins it",
