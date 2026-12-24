@@ -956,14 +956,13 @@ test("a chat turn's kill: anything but the model's words or our bridge's calls",
   expect(codexChatBreach(item("error", { message: "Reconnecting" }))).toBeNull();
   expect(codexChatBreach(item("mcp_tool_call", { server: CODEX_MCP_SERVER }))).toBeNull();
   expect(codexChatBreach({ type: "turn.completed" })).toBeNull();
-  for (const type of [
-    "command_execution",
-    "file_change",
-    "web_search",
-    "collab_tool_call",
-    "todo_list",
-    "anything_new",
-  ]) {
+  // Its own list of steps runs nothing: at every event it comes in.
+  for (const type of ["item.started", "item.updated", "item.completed"]) {
+    expect(
+      codexChatBreach({ type, item: { type: "todo_list", items: [{ text: "Look", completed: false }] } }),
+    ).toBeNull();
+  }
+  for (const type of ["command_execution", "file_change", "web_search", "collab_tool_call", "anything_new"]) {
     expect(codexChatBreach(item(type))).toContain(type);
   }
   expect(codexChatBreach(item("mcp_tool_call", { server: "someone_elses" }))).toContain("mcp_tool_call");
@@ -1029,6 +1028,33 @@ test.skipIf(!posix)(
       const cwd = args1[args1.indexOf("-C") + 1] as string;
       expect(cwd).toBe(chatFolder(home, AGENT.id));
       expect(args1).toContain("--ignore-user-config");
+
+      // A turn that writes its own list of steps goes on to its answer, the list shown as its plan.
+      const planning = path.join(root, "codex-plan");
+      const plan = { id: "p1", type: "todo_list", items: [{ text: "Look", completed: false }] };
+      const turn = [
+        { type: "thread.started", thread_id: "th_plan" },
+        { type: "item.started", item: plan },
+        { type: "item.completed", item: { id: "m1", type: "agent_message", text: "pong" } },
+        { type: "turn.completed", usage: { input_tokens: 1, output_tokens: 1 } },
+      ];
+      writeFileSync(
+        planning,
+        ["#!/bin/sh", "cat > /dev/null", "cat <<'EOF'", ...turn.map((e) => JSON.stringify(e)), "EOF"].join("\n"),
+      );
+      chmodSync(planning, 0o755);
+      events.length = 0;
+      const planned = {
+        ...req,
+        runId: RUN.replace(/1$/, "3"),
+        session: { id: SESSION.replace(/.$/, "9"), resume: false },
+      };
+      await handleCodexBrainTurn({ ...ctx, bin: planning }, planned, { signal, emit: (e) => events.push(e) });
+      expect(events.find((e) => e.type === "plan")).toEqual({
+        type: "plan",
+        items: [{ text: "Look", status: "in_progress" }],
+      });
+      expect(events.at(-1)).toMatchObject({ type: "done", text: "pong" });
 
       // The resumed turn runs a command: killed at its `item.started`, nothing after it passed on.
       events.length = 0;
