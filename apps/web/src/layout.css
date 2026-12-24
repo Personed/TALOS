@@ -9640,6 +9640,7 @@ a.machine-row__name:hover {
 }
 /* Agents using the computer: one row each (face, name, what it may use), to its page. */
 .machine-page__agents {
+  --machine-agent-row-py: calc(var(--space-2) + var(--space-1) / 2);
   display: flex;
   flex-direction: column;
   border-radius: var(--radius-md);
@@ -9730,7 +9731,7 @@ a.machine-row__name:hover {
 .machine-page__agent {
   flex: 1;
   min-width: 0;
-  padding: 10px 14px;
+  padding: var(--machine-agent-row-py) 14px;
   color: inherit;
   text-decoration: none;
   transition: background 0.12s;
@@ -9752,7 +9753,7 @@ a.machine-row__name:hover {
     flex-basis: 100%;
   }
   .machine-page__agent-row > .machine-page__screen {
-    margin: -9px 0 3px calc(14px + 32px + var(--space-3) - var(--ghost-plate));
+    margin: -9px 0 var(--machine-agent-row-py) calc(14px + 32px + var(--space-3) - var(--ghost-plate));
   }
 }
 .machine-page__agent:hover {

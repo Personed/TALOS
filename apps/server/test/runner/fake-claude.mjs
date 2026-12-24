@@ -283,6 +283,30 @@ async function answer(line) {
   const prompt = String(msg.message?.content ?? "");
   const read = msg.uuid ? [msg.uuid] : [];
   lifecycleOf(msg.uuid, "started");
+  // "ORPHANS": as Claude Code 2.1.351 resumes a session whose process died with commands in the background: their
+  // notice, closed by an empty result with no call to the model, then the prompt.
+  if (turns === 0 && args.includes("--resume") && prompt.includes("ORPHANS")) {
+    out({
+      type: "system",
+      subtype: "task_notification",
+      task_id: "old1",
+      status: "stopped",
+      reason: "unfinished_at_resume",
+    });
+    init();
+    out({
+      type: "result",
+      subtype: "success",
+      is_error: false,
+      num_turns: 0,
+      duration_api_ms: 0,
+      result: "",
+      origin: { kind: "task-notification" },
+      queued_turn_count: 0,
+    });
+    await waitForLine(50);
+    init();
+  }
   if (turns > 0) init();
   let steered = "";
   let moved = false;

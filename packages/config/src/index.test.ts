@@ -20,6 +20,22 @@ function vapidPair() {
 }
 
 describe("loadConfig", () => {
+  test("Docker computers require distinct digests and a private, dedicated configuration", () => {
+    const hash = "a".repeat(64);
+    const docker = { ...valid, MACHINE_PROVISIONING: "docker", DOCKER_ENROLLMENT_SHA256: hash };
+    expect(loadConfig(docker).MACHINE_PROVISIONING).toBe("docker");
+    for (const override of [
+      { DOCKER_ENROLLMENT_SHA256: undefined },
+      { DOCKER_ENROLLMENT_SHA256: "raw ticket" },
+      { DOCKER_ENROLLMENT_SHA256: `${hash},${hash}` },
+      { ALLOW_SIGNUP: "true" },
+      { HOST_COMPUTER_TOKEN: "x".repeat(48) },
+      { REMOTE_SANDBOX: "e2b", E2B_API_KEY: "x" },
+    ]) {
+      expect(() => loadConfig({ ...docker, ...override })).toThrow(ConfigError);
+    }
+  });
+
   test("applies defaults", () => {
     const config = loadConfig(valid);
     expect(config.PORT).toBe(3000);

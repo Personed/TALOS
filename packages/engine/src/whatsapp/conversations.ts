@@ -660,16 +660,19 @@ export async function sendWhatsAppText(
     return keepFailedText(deps, account, userId, { to, text, replyTo }, error);
   }
   const { sent, stored } = delivered;
+  let messageId = stored.messageId ?? undefined;
   // The gateway's own event for this message may have arrived first: it is the person's all the same.
   if (!stored.fresh) {
-    await deps.db
+    const [updated] = await deps.db
       .update(schema.whatsappMessages)
       .set({ sentByUserId: userId })
-      .where(and(eq(schema.whatsappMessages.accountId, accountId), eq(schema.whatsappMessages.waId, sent.id)));
+      .where(and(eq(schema.whatsappMessages.accountId, accountId), eq(schema.whatsappMessages.waId, sent.id)))
+      .returning({ id: schema.whatsappMessages.id });
+    if (updated) messageId = updated.id;
   }
   // A person took the conversation: the number's agent stays quiet in it for a while (`whatsappAgentState`).
   await personWrote(deps, account, stored.chatId);
-  return { chatId: stored.chatId };
+  return { chatId: stored.chatId, ...(messageId ? { messageId } : {}) };
 }
 
 const whyFailed = (error: unknown) => (error instanceof Error ? error.message : String(error)).slice(0, 500);

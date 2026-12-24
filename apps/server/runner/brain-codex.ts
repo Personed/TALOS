@@ -272,15 +272,17 @@ export const CODEX_CHAT_CONFIG = [
 ];
 
 /**
- * The runtime kill of a `chat` turn: an item that is neither the model's words, a warning nor a call to our bridge
- * (a command, a file change, a web search, a sub-agent, `exec`'s own…) is a breach, at its first event
- * (`item.started` comes before a command runs). Null for anything else.
+ * The runtime kill of a `chat` turn: an item that is neither the model's words, its own list of steps, a warning nor
+ * a call to our bridge (a command, a file change, a web search, a sub-agent, `exec`'s own…) is a breach, at its first
+ * event (`item.started` comes before a command runs). Null for anything else.
  */
 export function codexChatBreach(ev: Record<string, unknown>): string | null {
   if (ev.type !== "item.started" && ev.type !== "item.updated" && ev.type !== "item.completed") return null;
   const item = (ev.item ?? {}) as Record<string, unknown>;
   // `error`: a warning Codex reports as an item (a retry, a config note), no tool.
   if (item.type === "agent_message" || item.type === "reasoning" || item.type === "error") return null;
+  // `update_plan`: the steps the model wrote for itself, shown as the run's plan. It runs, reads and writes nothing.
+  if (item.type === "todo_list") return null;
   if (item.type === "mcp_tool_call" && item.server === CODEX_MCP_SERVER) return null;
   const what = typeof item.type === "string" ? item.type.slice(0, 64) : "unknown";
   return `Codex used a tool of its own (${what}), so the turn stopped.`;

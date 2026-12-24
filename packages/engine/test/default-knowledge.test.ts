@@ -272,5 +272,13 @@ describe("in a run", () => {
     const scraping = seen.at(-1);
     expect(scraping?.skills?.map((s) => s.slug)).toEqual(["web-scraping", "local-scripts"]);
     expect(scraping?.thisTurn ?? "").toContain(defaultKnowledgeTurnHint([WEB_SCRAPING_KNOWLEDGE]));
+
+    // A trade a message names is said in its turn and never changes the folders: they are read as the CLI starts, so
+    // another set would restart it and end what the agent left running in the background.
+    await post(f, "@dev responde a avaliação da loja online sobre a troca do pedido");
+    await drainOutbox(f.db, handlers);
+    const trade = seen.at(-1);
+    expect(trade?.skills).toEqual(quiet?.skills ?? []);
+    expect(trade?.thisTurn ?? "").toContain("`oficio-loja`");
   });
 });

@@ -68,6 +68,8 @@ export type HandoffReason =
   | "model_refused"
   /** A conversation's session past `CONVERSATION_SESSION_CAP` (doug-0068 addendum 2026-12-06). */
   | "session_cap"
+  /** A verified stage checkpoint rotated the session mid-run (docs/adr/doug-0198-stage-checkpoints-and-session-rotation.md). */
+  | "stage_complete"
   | "first";
 
 export interface HandoffStats {
@@ -521,6 +523,42 @@ export async function buildReplacementHandoff(
 }
 
 /**
+ * The conversation's newest messages for a run that goes on in a fresh session mid-run
+ * (docs/adr/doug-0198-stage-checkpoints-and-session-rotation.md), oldest first, within `limit` characters: what was
+ * agreed before the request, and what people wrote or answered since. `excludeMessageId` is the request, sent apart.
+ */
+export async function recentConversation(
+  db: Executor,
+  run: {
+    id: string;
+    orgId: string;
+    agentId: string;
+    channelId: string;
+    threadRootId: string;
+    triggerMessageId: string;
+  },
+  options: { excludeMessageId?: string | null; limit: number; perMessage: number },
+): Promise<string[]> {
+  const scope = await resolveConversationScope(db, {
+    orgId: run.orgId,
+    agentId: run.agentId,
+    channelId: run.channelId,
+    threadRootId: replyThreadOf(run),
+    runId: run.id,
+  });
+  const history = await readHandoffHistory(db, scope, { excludeMessageId: options.excludeMessageId });
+  const kept: string[] = [];
+  let size = 0;
+  for (const row of sortChronological(history.recent).reverse()) {
+    const text = historyExcerpt(renderHandoffMessage(row), options.perMessage);
+    if (size + text.length + 2 > options.limit) break;
+    kept.push(text);
+    size += text.length + 2;
+  }
+  return kept.reverse();
+}
+
+/**
  * The conversation's saved summary (`thread_summary`, written beside long threads' runs), read as it is: no model call.
  * Null when none was written. Outside text in it stays marked as such.
  */
@@ -617,8 +655,10 @@ export async function classifyHandoffReason(
     spill?: boolean;
     accountMove?: boolean;
     sessionCap?: boolean;
+    stageComplete?: boolean;
   } = {},
 ): Promise<HandoffReason> {
+  if (flags.stageComplete) return "stage_complete";
   if (flags.sessionCap) return "session_cap";
   if (flags.sessionLost) return "session_lost";
   if (flags.modelRefused) return "model_refused";

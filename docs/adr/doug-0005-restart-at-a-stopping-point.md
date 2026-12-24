@@ -73,3 +73,28 @@ A deploy asked while another runs is queued, not dropped: the script runs again 
 - Several organizations on one host computer: one that finishes first waits offline for the others (seconds to
   minutes). Acceptable for one server's own computer; a restart per child would need the host to swap children one by
   one.
+
+## Addendum 2026-12-19: a turn the restart did cut goes on without a word
+
+A deploy that stops waiting before the turn ends still cuts it. An agent whose computer never went down then told the
+chat "My computer went offline in the middle of the work", two minutes after the computer had reconnected. Three causes:
+
+- **The answer taken from the wrong turn.** Claude Code, resuming a session whose process died with commands in the
+  background, first closes their notice with an empty `result` (`origin.kind` `task-notification`, `num_turns` 0, no
+  call to the model) and then runs the prompt. The runner read that as the turn's end: the engine got an empty turn, and
+  the real one ran with nobody listening, its tools refused. That result is skipped now (`emptyNotice` in `brain.ts`).
+- **The wait for the grace.** The sweep on a computer's reconnect (`revisitOpenWork`) left alone any run with a job
+  scheduled, and a cut run always has one: its own look at the end of the two-minute grace. Such a job no longer counts
+  (`hasLiveExecuteJob`, `computerBack`): the run resumes as the computer reconnects.
+- **The notice with no outage.** `pauseWorkForComputerDrop` said the computer was gone for any recoverable failure. It
+  asks the hub now, and says so only for a computer away past the grace (`TASK_OFFLINE_GRACE_MS`); "I'm back" only
+  answers a notice that was posted.
+
+The resumed turn also ended the renders the agent had left in the background, which the cut itself had spared. It can
+happen on any turn, with no deploy: the CLI reads the agent's skills as it starts, so a different set restarted it, and
+a word in a message was enough to bring a trade's guide into the set (docs/adr/doug-0167-craft-out-of-the-box.md).
+
+- The folders follow only the standing words (the workspace's context, the agent's role). What a message's words call
+  for is named in its turn, to load with `load_skill`.
+- While the agent has commands in the background, a change of skills alone waits for a later turn (`skillsCanWait` in
+  `brain.ts`), within the ceilings of doug-0095. A skill taken from the agent doesn't wait.

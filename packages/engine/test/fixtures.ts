@@ -538,6 +538,23 @@ export async function setup(
 
 export type Fixture = Awaited<ReturnType<typeof setup>>;
 
+/** Each order lookup gives long-work tests new evidence. Repeated empty reads end research before the budget pause. */
+export const orderLookups: ToolSource = {
+  name: "orders",
+  tools: async () => [
+    {
+      name: "search_context",
+      description: "Look up a sales order by number.",
+      scope: "context:read",
+      inputSchema: { type: "object", properties: { query: { type: "string" } }, required: ["query"] },
+      execute: async ({ query }) => {
+        const order = Number(String(query).split(" ").at(-1));
+        return { content: `Order ${order} paid R$ ${100 + order}.` };
+      },
+    },
+  ],
+};
+
 /**
  * What the executor of a run set to `running` by hand would do: answer a message steered into the run at once
  * (no turn takes it here, so it stays in the run's inbox). Unanswered, posting that message waits out

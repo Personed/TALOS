@@ -14,6 +14,7 @@ import {
 } from "./meetings";
 import { getMembership } from "./organizations";
 import { userVisibleChannels } from "./search";
+import { normalOf, normalSql } from "./search-normalization";
 import { untrustedBlock } from "./untrusted";
 
 /**
@@ -1001,12 +1002,6 @@ const QUERY_STOPWORDS = new Set(
   ).split(" "),
 );
 
-/** Lower case without accents: the same in TypeScript and in SQL (`normalSql`), so `ilike` needs no extension. */
-// Upper case too: `lower` leaves accented capitals alone under the C locale.
-const ACCENTED = "áàâãäåéèêëíìîïóòôõöúùûüçñÁÀÂÃÄÅÉÈÊËÍÌÎÏÓÒÔÕÖÚÙÛÜÇÑ";
-const PLAIN = "aaaaaaeeeeiiiiooooouuuucnaaaaaaeeeeiiiiooooouuuucn";
-const normalOf = (v: string) => v.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
-const normalSql = (column: ReturnType<typeof sql>) => sql`translate(lower(${column}), ${ACCENTED}, ${PLAIN})`;
 const NORMAL_STOPWORDS = new Set([...STOPWORDS, ...QUERY_STOPWORDS].map(normalOf));
 
 /** A word cut to what its forms share ("clientes" → "clien", "decidimos" → "decidi"), so plurals and tenses meet. */
