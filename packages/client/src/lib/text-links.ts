@@ -22,7 +22,18 @@ export function linkParts(text: string): TextPart[] {
     const trail = TRAIL_RE.exec(found)?.[0] ?? "";
     if (trail) {
       let cut = trail.length;
-      if (trail.startsWith(")") && found.slice(0, -cut).includes("(")) cut -= 1;
+      if (trail.startsWith(")")) {
+        let open = 0;
+        for (const ch of found.slice(0, -cut)) {
+          if (ch === "(") open++;
+          else if (ch === ")" && open > 0) open--;
+        }
+        for (const ch of trail) {
+          if (ch !== ")" || open === 0) break;
+          cut--;
+          open--;
+        }
+      }
       found = found.slice(0, found.length - cut);
     }
     if (!found || found.endsWith("://")) continue;

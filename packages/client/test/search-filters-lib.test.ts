@@ -103,6 +103,13 @@ describe("search filters", () => {
     expect(formatSearch([{ op: "in", place: { id: "c2", name: "Lia Moreira" } }], "")).toBe('in:"Lia Moreira"');
   });
 
+  test("a full-width colon keeps quoted filter values together", () => {
+    const { chips, text } = parseSearch('de\uFF1A"Lia Moreira" in\uFF1A"Lia Moreira" relatório', dir, pt);
+    expect(searchFilterInput(chips)).toEqual({ fromUsers: ["u1"], in: ["c2"] });
+    expect(text).toBe("relatório");
+    expect(parseSearch('from\uFF1A"Unknown Person"', dir).text).toBe('from\uFF1A"Unknown Person"');
+  });
+
   test("the operator being typed opens its picker", () => {
     expect(typingOperator("deploy from:")).toEqual({ op: "from", value: "", start: 7 });
     expect(typingOperator("de:li", pt)).toEqual({ op: "from", value: "li", start: 0 });
