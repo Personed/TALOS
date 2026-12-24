@@ -1987,6 +1987,9 @@ async function routineContext(
       `- An @mention wakes that agent, in post_message and in hand_off's message alike (in hand_off, only an agent of ${place}, as asked by ${who}): mention one only when it should act and you didn't already hand it the work with tell_agent; to credit it, write its name.`,
       "- The web is yours to read (search, open pages, your browser) like anywhere else.",
     ].join("\n"),
+    brief.scriptKey
+      ? "Group repeatable reads first. For repeated calculations or parsing, prefer a reusable script with fresh inputs (run_skill_script when available). Verify its output. Keep decisions, writes and approvals separate."
+      : "",
     recipientLine,
     listed("approved")
       ? `Approved ahead for this run: a person already approved these exact actions for this time. Do each now with run_approved_action and its id: it goes out without asking. Don't do them any other way, then report how it went.\n${listed("approved")}`

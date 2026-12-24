@@ -433,6 +433,7 @@ import { runOriginOf, withRoutineBrain } from "./routine-brain";
 import { routineBriefOf } from "./routine-brief";
 import { missStaleRoutineRun, routineRunWaitingForComputer, routineRunWaitingForPlan } from "./routine-firing";
 import { closeRoutineRun, type RoutineRunEnd, recordRoutineReportMessage, routineFailureEnd } from "./routine-ledger";
+import { learnScript, type RoutineScript, runScript, SCRIPT_STALE_MS, SCRIPT_TITLE, scriptFor } from "./routine-script";
 import { type RunGoal, SET_GOAL_TOOL } from "./run-goal";
 import {
   personAmong,
@@ -944,6 +945,9 @@ export interface Transcript {
   continuation?: ContinuationState;
   /** A routine run's record of the turns before a continue: its ledger and report keep what they found. */
   routineRecord?: string;
+  routineScript?: RoutineScript;
+  /** Checkpoint even a partial attempt so a retry never repeats it; made again only once `at` is too long ago. */
+  routineScriptRun?: { reuses: number; complete: boolean; reads: number; at: string };
   /** Tool calls the run made so far, every brain and turn (the controller's progress check reads it). */
   executedCalls?: number;
   /** Whether a 0-step empty reply already triggered its single recovery retry (ADR doug-0090, ADR doug-0094). */
@@ -1676,6 +1680,10 @@ export async function executeRun(deps: EngineDeps, runId: string, options: RunJo
     if (prof.run) await kickParkedWakes(deps.db, prof.run.orgId, prof.run.agentId).catch(() => {});
   }
 }
+
+/** The calls the run itself made: a routine script's reads, made before any model answered, are nobody's work yet. */
+const ownCalls = (t: Pick<Transcript, "executedCalls" | "routineScriptRun"> | null | undefined) =>
+  (t?.executedCalls ?? 0) - (t?.routineScriptRun?.reads ?? 0);
 
 async function executeRunInner(
   deps: EngineDeps,
@@ -2718,6 +2726,7 @@ async function executeRunInner(
   // Started by a routine: its answer carries the routine (the app shows a small tag on the
   // agent's message, since the routine's own call isn't shown), and it may end in silence.
   const triggerMessage = trigger ?? topTrigger ?? (await getMessage(db, run.orgId, run.triggerMessageId));
+  const scriptBrief = run.background ? routineBriefOf(triggerMessage?.meta) : null;
   finishedTriggerMeta = triggerMessage?.meta;
   // The routine that called it (`viaRoutine`) and whether the router brought it in after another agent
   // spoke (`joined`, ADR 0034): every message it posts says so, cards included (`runMessageMeta`).
@@ -2740,7 +2749,7 @@ async function executeRunInner(
   const atClaim = run.transcript as unknown as Transcript | null;
   /** Catching up before it did anything: what it was asked may have been handled meanwhile, so it may pass. A run
    * cut mid-work still reads what it missed, but owes what it started. */
-  const catchUpMayPass = catchUpSince !== undefined && !atClaim?.executedCalls && !atClaim?.interruptedTurn;
+  const catchUpMayPass = catchUpSince !== undefined && ownCalls(atClaim) <= 0 && !atClaim?.interruptedTurn;
   const policy = replyPolicyFor(run, triggerMessage, {
     followUp: await routedAsFollowUp(db, run).catch(() => false),
     answerOwed: Boolean(atClaim?.answerOwed),
@@ -4506,6 +4515,14 @@ async function executeRunInner(
   const finishBackground = async (text: string) => {
     await deferred;
     const t = transcript as Transcript;
+    if (scriptBrief?.scriptKey && t.executedCalls && t.routineScriptRun?.complete !== false) {
+      t.routineScript = await learnScript(
+        ctx,
+        scriptBrief.scriptKey,
+        scriptBrief.dueAt,
+        t.routineScriptRun?.reuses ?? 0,
+      ).catch(() => undefined);
+    }
     await closeRoutineRun({ db, pubsub: deps.pubsub }, run, { status: "done", text }).catch((error) =>
       addRunStep(db, run, "error", { reason: "background_finish", message: String(error) }),
     );
@@ -7061,6 +7078,47 @@ async function executeRunInner(
           admitted = { machineId: askOn, fromLine: transcript.roomWaitSince !== undefined };
         }
       }
+      // Reads made before a wait (a spent quota, a computer away) are old news when the model finally answers: gone,
+      // and made again now.
+      const readAt = transcript.routineScriptRun?.at;
+      const aged =
+        readAt !== undefined && ownCalls(transcript) <= 0 && Date.now() - Date.parse(readAt) > SCRIPT_STALE_MS;
+      if (aged) {
+        transcript.system = transcript.system.filter((b) => !b.text.startsWith(SCRIPT_TITLE));
+        transcript.executedCalls = 0;
+        transcript.routineScriptRun = undefined;
+      }
+      if (
+        scriptBrief?.scriptKey &&
+        toolScope &&
+        (run.turns === 0 || aged) &&
+        !transcript.executedCalls &&
+        !transcript.routineScriptRun &&
+        !transcript.interruptedTurn &&
+        !steered
+      ) {
+        const script = await scriptFor(ctx, scriptBrief, transcript.standingKey).catch(() => null);
+        if (script) {
+          await deferred;
+          const reads = await runScript(script, signal, async ({ name, input, key }) => {
+            const use = { id: Bun.randomUUIDv7(), name, input };
+            const outcome = await invokeWithChip({ ...toolScope, ctx: { ...ctx, routineRead: key } }, use);
+            await absorbToolOutcome(use, outcome);
+            return outcome.type === "result" ? outcome.output : null;
+          });
+          const at = new Date().toISOString();
+          const progress = { complete: reads.complete, reuses: script.reuses, reads: reads.count, at };
+          transcript.routineScriptRun = progress;
+          if (reads.count) {
+            transcript.executedCalls = reads.count;
+            const note: ContextBlock = { turn: true, found: true, text: reads.text };
+            transcript.system.push(note);
+          }
+          await saveTranscript(db, transcript);
+          await addRunStep(db, run, "context", { routineScript: progress });
+          if (await isCanceled()) return stopCanceled("");
+        }
+      }
       const turn = run.turns + 1;
       const deltas = createTurnText(deps.pubsub, run, where, {
         onFirst: () => {
@@ -8182,7 +8240,7 @@ async function executeRunInner(
             noteOverloadedModel(apiFailureKey(run.orgId, thinker.credentialId, thinker.model));
             transcript.modelSwap = true;
           }
-          const modelWorked = (transcript.executedCalls ?? 0) > 0;
+          const modelWorked = ownCalls(transcript) > 0;
           // A model refused outright answered nothing: what the run did before stays, whatever the cause reads as.
           if ((lacks || isFailoverEligible(turnCause, modelWorked)) && (await failoverModelBrain(turnCause))) {
             continue;

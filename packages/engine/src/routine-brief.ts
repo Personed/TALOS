@@ -33,6 +33,8 @@ export const routineReportOf = (value: unknown): RoutineReport => (value === "al
 /** What a routine's background run carries on its brief (`meta.routineBrief`), set by the server when it fires. */
 export interface RoutineBrief {
   routineId: string;
+  /** Identifies an unchanged recurring job across firings, independent of the slot. */
+  scriptKey?: string;
   /** The `routine_runs` row of this firing. */
   routineRunId: string;
   name: string;
@@ -78,6 +80,7 @@ export function routineBriefOf(meta: Record<string, unknown> | null | undefined)
   if (!to || typeof to.channelId !== "string") return null;
   return {
     routineId: b.routineId,
+    ...(typeof b.scriptKey === "string" ? { scriptKey: b.scriptKey } : {}),
     routineRunId: b.routineRunId,
     name: typeof b.name === "string" ? b.name : "",
     creatorUserId: typeof b.creatorUserId === "string" ? b.creatorUserId : null,

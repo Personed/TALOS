@@ -83,6 +83,7 @@ import { relayedRefusal, routineCreatorOf } from "../requester";
 import { isRightHand, isRightHandId, RIGHT_HAND_NOT_OFFERED } from "../right-hand";
 import { type RoutineBrief, routineBriefOf } from "../routine-brief";
 import { keysOfCall, RUN_CODE_TOOL, routineKeysAllowed, routineKeysKind } from "../routine-keys";
+import { routineReadKey } from "../routine-script";
 import { addRunStep } from "../runs";
 import { describeWhen } from "../schedule";
 import { REQUEST_SECRET_TOOL } from "../secrets";
@@ -1565,12 +1566,21 @@ export function createToolGateway(deps: {
       // What the live chip shows (the short label of a built-in tool, never a connector's input; the app and its
       // service): the chat's line of this call says the same after the run. A permission check also keeps its
       // command, masked, to open.
+      const routineRead =
+        authority?.kind === "routine" &&
+        authority.brief?.scriptKey &&
+        tool &&
+        !isSensitive(tool) &&
+        toolKind(tool).kind === "read"
+          ? routineReadKey(tool)
+          : null;
       const detail = toolDetail(call.name, call.input);
       const command = toolCommand(call.name, call.input);
       await record(ctx.db, step, "tool_call", {
         toolUseId: call.toolUseId,
         name: call.name,
         input: call.input,
+        ...(ctx.routineRead ? { scripted: true } : {}),
         ...(detail ? { detail } : {}),
         ...(command ? { command } : {}),
         // What the name was resolved to, kept with the call: the same name may be a connected server's another day.
@@ -1646,6 +1656,7 @@ export function createToolGateway(deps: {
           isError: output.isError === true,
           content: shown(output.shownContent ?? output.content),
           ...resultSize(output.content),
+          ...(routineRead && ran && !dlpFound && !output.isError && !output.images?.length ? { routineRead } : {}),
           // Pictures put before the model: what a run's usage detail counts (docs/adr/0063-usage-views.md).
           ...(output.images?.length ? { images: output.images.length } : {}),
           // `shown` drops the outside-content envelope; learning still needs to know the text came from outside.
@@ -1691,6 +1702,9 @@ export function createToolGateway(deps: {
         if (lost) return finish({ content: lost, isError: true, data: { code: "tool.personal_lost" } });
         const content = `${unknownInDirectory ?? `Unknown tool ${call.name}`}${missing}`;
         return finish({ content, isError: true, data: unknown });
+      }
+      if (ctx.routineRead && ctx.routineRead !== routineRead) {
+        return finish({ content: "Routine read changed. Check the current tools.", isError: true }, "refused");
       }
       // Put right before anything reads it: every check below sees what will really run.
       const { why: saidWhy, ...bare } = call.input;
@@ -1928,6 +1942,10 @@ export function createToolGateway(deps: {
         ? "The workspace's data catalog classifies this source as sensitive: a person approves every access."
         : null;
       const forced = dlpAsks ?? mandatoryAsks ?? catalogAsks;
+      // A speculative read never opens a card or consumes an approval. A normal call can ask in context.
+      if (ctx.routineRead && (wouldAsk || forced || dlpFound)) {
+        return finish({ content: "Routine read requires review. Use the normal tool flow.", isError: true }, "refused");
+      }
       if (forced) {
         approves = true;
         unasked = false;
