@@ -545,6 +545,15 @@ test("a CLI that broke the lock in the turn: the same run goes on with the next 
     .from(schema.messages)
     .where(eq(schema.messages.agentRunId, run?.id ?? ""));
   expect(said.some((m) => m.meta.bodyCode === "no_ai")).toBe(false);
+  const steps = await f.db
+    .select()
+    .from(schema.agentRunSteps)
+    .where(eq(schema.agentRunSteps.runId, run?.id ?? ""));
+  expect(steps.map((s) => (s.data as { lockedStandIn?: unknown }).lockedStandIn).find(Boolean)).toEqual({
+    from: "codex",
+    to: "claude_code",
+    breach: "Codex offers tools of its own",
+  });
   const account = await brainAccountFor(f.db, agent, "claude_code", machineId);
   const next = await chainStandIn(f.db, f.org.id, "claude_code", machineId, account, Date.now(), {
     person: f.owner.id,

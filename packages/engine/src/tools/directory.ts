@@ -89,7 +89,7 @@ function prefixOf(tools: ToolDefinition[], label: string) {
 }
 
 /** What a `use_tool` call names and its arguments: the name under `tool` or `name`, or all of it inside `arguments`. */
-function directoryCall(input: Record<string, unknown>): { named: string; args: unknown } {
+export function directoryCall(input: Record<string, unknown>): { named: string; args: unknown } {
   const nameOf = (o: Record<string, unknown>) =>
     [o.tool, o.name, o.tool_name].find((v): v is string => typeof v === "string" && v.trim() !== "") ?? "";
   const inner = input.arguments;
@@ -102,7 +102,7 @@ function directoryCall(input: Record<string, unknown>): { named: string; args: u
 
 /** What a harness puts before our MCP tools' names (Claude Code's `mcp__agentes__find_tools`). */
 export const HARNESS_PREFIX = /^mcp__agentes__/;
-const bareName = (name: string) => name.trim().replace(HARNESS_PREFIX, "");
+export const bareName = (name: string) => name.trim().replace(HARNESS_PREFIX, "");
 
 /** The names a directory's `use_tool` may mean by `name`: as written, after its connector's prefix, after the one before. */
 function spellings(role: DirectoryRole, name: string) {

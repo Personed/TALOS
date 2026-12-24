@@ -222,6 +222,18 @@ describe("live file kinds in the shared lists", () => {
     expect(fileIcon("dados.xlsx")).toBe("table");
   });
 
+  test("Office attachments without a known extension use their MIME type for the icon", () => {
+    expect(fileIcon("report", "text/csv; charset=utf-8")).toBe("table");
+    expect(fileIcon("report", "text/tab-separated-values")).toBe("table");
+    expect(fileIcon("report", "application/vnd.ms-excel")).toBe("table");
+    expect(fileIcon("report", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")).toBe("table");
+    expect(fileIcon("report", "application/vnd.oasis.opendocument.spreadsheet")).toBe("table");
+    expect(fileIcon("report", "application/vnd.openxmlformats-officedocument.wordprocessingml.document")).toBe(
+      "document",
+    );
+    expect(fileIcon("notes.txt", "text/csv")).toBe("document");
+  });
+
   test("a message's live file reference and selection are read safely", () => {
     expect(isLiveFileKind("slides")).toBe(true);
     expect(isLiveFileKind("table")).toBe(false);

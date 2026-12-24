@@ -364,7 +364,9 @@ test("B12: a compaction that removes old results keeps every cut one's text whol
 });
 
 test("B12: an agent that needs a cut tool result calls expand and reads it whole", async () => {
-  const log = (i: number) => `log ${i}: ${"erro de conexão ".repeat(300)}`;
+  // Distinct pages. Repeating the same evidence would trigger synthesis before the cut (research-budget.test.ts).
+  const log = (i: number) =>
+    `log ${i}: ${Array.from({ length: 140 }, (_, n) => `falha no serviço ${i} porta ${8000 + n}`).join("\n")}`;
   const reads = 9;
   f = await setup({
     contextTools: true,

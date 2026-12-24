@@ -117,7 +117,7 @@ function findPlace(value: string, places: readonly SearchPlace[]) {
 
 /** Splits on spaces, keeping `"two words"` (also after `op:`) together. */
 function tokens(input: string): string[] {
-  return input.match(/(?:[^\s"]+:)?"[^"]*"?|\S+/g) ?? [];
+  return input.match(/(?:[^\s"]+[:\uFF1A])?"[^"]*"?|\S+/g) ?? [];
 }
 const unquote = (s: string) => s.replace(/^"|"$/g, "");
 

@@ -72,7 +72,9 @@ export function withMatchingDefaultKnowledge<T extends PromptSkillEntry>(
 
 /**
  * The built-in knowledge as skill folders for a Claude Code session, except the slugs a workspace skill holds. A trade
- * comes only where the session's standing or first words name it, so other workspaces' sessions don't carry it.
+ * comes only where the session's standing words name it, never a message's: the folders are read as the CLI starts, so
+ * a set that followed each message would restart the process and end the agent's commands in the background. What a
+ * message's words call for is named in its turn, to load with `load_skill` (`defaultKnowledgeTurnHint`).
  */
 export function defaultKnowledgeCliSkills(
   existingSlugs: ReadonlySet<string>,

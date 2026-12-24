@@ -209,7 +209,18 @@ const lockRecoveryTarget = (tx: Executor, targetKey: string) =>
   tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`work-recovery:${targetKey}`}))`);
 
 /** Whether a pending or actively locked `agent_run.execute` job already exists for `runId`. */
-async function hasLiveExecuteJob(tx: Executor, runId: string, now: Date): Promise<boolean> {
+async function hasLiveExecuteJob(
+  tx: Executor,
+  runId: string,
+  now: Date,
+  options: {
+    /**
+     * The computer is back: the jobs that only look again when the outage grace ends (`drop_grace`, `offline_note`)
+     * are no reason to wait for that. Counted, every restart of ours left the run idle for the whole grace.
+     */
+    computerBack?: boolean;
+  } = {},
+): Promise<boolean> {
   const [job] = await tx
     .select({ id: outbox.id })
     .from(outbox)
@@ -218,6 +229,11 @@ async function hasLiveExecuteJob(tx: Executor, runId: string, now: Date): Promis
         eq(outbox.kind, "agent_run.execute"),
         sql`${outbox.payload}->>'runId' = ${runId}`,
         sql`(${outbox.status} = 'pending' or (${outbox.status} = 'processing' and ${outbox.lockedUntil} > ${now.toISOString()}::timestamptz))`,
+        options.computerBack
+          ? sql`not (${outbox.status} = 'pending' and ${outbox.nextAttemptAt} > ${now.toISOString()}::timestamptz
+              and (starts_with(coalesce(${outbox.dedupeKey}, ''), ${`agent_run.execute:${runId}:drop_grace:`})
+                or starts_with(coalesce(${outbox.dedupeKey}, ''), ${`agent_run.execute:${runId}:offline_note:`})))`
+          : undefined,
       ),
     )
     .limit(1);
@@ -516,7 +532,7 @@ export async function revisitOpenWork(
       const [fresh] = await tx.select().from(agentRuns).where(eq(agentRuns.id, run.id)).for("update");
       if (fresh?.status !== "waiting_input" || !fresh.waitingMachineId) return null;
       if (await standingRefusal(tx, fresh.orgId, fresh.agentId)) return null;
-      if (await hasLiveExecuteJob(tx, fresh.id, now)) return null;
+      if (await hasLiveExecuteJob(tx, fresh.id, now, { computerBack: true })) return null;
       const freshTr = (fresh.transcript ?? {}) as unknown as Transcript;
       const currentWaitId = freshTr.waitingForBrain?.waitId ?? waitId;
       const { runAt, delayMs } = limiter.schedule(fresh.agentId, machineId);

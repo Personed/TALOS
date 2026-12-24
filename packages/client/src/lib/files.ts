@@ -181,6 +181,8 @@ export function fileIcon(name: string, contentType = ""): FileIconName {
   if (type.startsWith("image/")) return "image";
   if (type.startsWith("video/")) return "video";
   if (type === "application/pdf") return "document";
+  if (PREVIEW[type] === "office-sheet") return "table";
+  if (PREVIEW[type] === "office-doc") return "document";
   if (type.includes("presentation") || type === "application/vnd.ms-powerpoint") return "slides";
   if (type.startsWith("text/")) return "document";
   if (type.includes("zip") || type.includes("compressed")) return "archive";
