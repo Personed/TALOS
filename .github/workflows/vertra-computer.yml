@@ -1,0 +1,38 @@
+name: Vertra computer
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/vertra-computer.yml"
+      - ".dockerignore"
+      - "deploy/vertra/Dockerfile.computer"
+      - "deploy/vertra/computer.sh"
+      - "scripts/test-vertra-computer.sh"
+      - "apps/server/runner/**"
+      - "bun.lock"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vertra-computer-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  computer:
+    name: Build and check the 512 MiB computer
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          buildkitd-config-inline: |
+            [registry."docker.io"]
+              mirrors = ["mirror.gcr.io"]
+      - name: Build the standalone computer without publishing it
+        run: docker buildx build --load --platform linux/amd64 -f deploy/vertra/Dockerfile.computer -t talos-vertra-computer:ci .
+      - name: Check the runner and media probe offline
+        run: sh scripts/test-vertra-computer.sh talos-vertra-computer:ci
