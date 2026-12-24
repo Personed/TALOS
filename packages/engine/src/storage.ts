@@ -284,7 +284,7 @@ function failedAtFirstStep(error: string, code: string): StorageTestResult {
 
 /** Write, read, list and delete a small probe object. */
 async function probe(store: BlobStore, prefix: string): Promise<StorageTestResult> {
-  const key = `${keyPrefix(prefix)}.agentes-probe/${randomToken(9)}`;
+  const key = `${keyPrefix(prefix)}talos-storage-check/${randomToken(9)}.txt`;
   const body = new TextEncoder().encode(`TALOS storage check ${new Date().toISOString()}`);
   const steps: StorageTestResult["steps"] = [];
   const step = async (name: StorageStep, run: () => Promise<void>) => {

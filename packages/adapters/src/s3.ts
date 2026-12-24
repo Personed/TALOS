@@ -80,6 +80,18 @@ const canonicalQuery = (query: Record<string, string>) =>
     .map((k) => `${enc(k)}=${enc(query[k] ?? "")}`)
     .join("&");
 
+// Vertra requires an extension on each object. Keep the workspace prefix and the
+// logical key in the database unchanged. Escape the suffix itself to avoid aliases.
+const VERTRA_SUFFIX = ".talos.bin";
+const VERTRA_PUT_LIMIT = 100_000_000;
+const PART_BYTES = 8 * 1024 * 1024;
+function vertraKey(key: string) {
+  if (!key) return key;
+  const name = key.slice(key.lastIndexOf("/") + 1);
+  return !name.includes(".") || name.endsWith(VERTRA_SUFFIX) ? key + VERTRA_SUFFIX : key;
+}
+const logicalKey = (key: string) => (key.endsWith(VERTRA_SUFFIX) ? key.slice(0, -VERTRA_SUFFIX.length) : key);
+
 /** Where a key lives: host and path, path-style or virtual-hosted. */
 function locate(s: S3Settings, key: string) {
   const base = new URL(s.endpoint);
@@ -141,8 +153,11 @@ export function createS3BlobStore(
   if (endpoint.protocol !== "https:" && endpoint.protocol !== "http:")
     throw new StorageError("invalid_endpoint", "The endpoint must be an https URL");
 
+  const vertra = endpoint.origin === "https://s3.vertracloud.dev" && settings.bucket === "private";
+  const address = (key: string) => locate(settings, vertra ? vertraKey(key) : key);
+
   async function send(
-    method: "GET" | "PUT" | "DELETE" | "HEAD",
+    method: "GET" | "PUT" | "DELETE" | "HEAD" | "POST",
     key: string,
     init: {
       query?: Record<string, string>;
@@ -157,7 +172,7 @@ export function createS3BlobStore(
       headers?: Record<string, string>;
     } = {},
   ): Promise<Response> {
-    const { origin, host, path } = locate(settings, key);
+    const { origin, host, path } = address(key);
     const query = init.query ?? {};
     const { amzDate, date } = amzDates(now());
     const payloadHash = init.payloadHash ?? sha256Hex(init.body instanceof Uint8Array ? init.body : new Uint8Array());
@@ -195,6 +210,58 @@ export function createS3BlobStore(
 
   const fail = async (res: Response) => s3Error(res.status, await res.text().catch(() => ""));
 
+  // Only Vertra needs multipart below the existing 2 GiB file limit. Use
+  // the same signed, guarded transport and keep at most one part in flight.
+  async function multipart(key: string, source: Uint8Array | Blob, contentType: string, expectedHash?: string) {
+    const created = await send("POST", key, { query: { uploads: "" }, contentType });
+    if (!created.ok) throw await fail(created);
+    const id = /<UploadId>([^<]+)<\/UploadId>/.exec(await created.text())?.[1];
+    if (!id) throw new StorageError("other", "S3 did not return an upload ID");
+    const uploadId = decodeXml(id);
+    try {
+      const parts: string[] = [];
+      const size = source instanceof Uint8Array ? source.byteLength : source.size;
+      const hash = expectedHash === undefined ? undefined : createHash("sha256");
+      for (let at = 0; at < size; at += PART_BYTES) {
+        const end = Math.min(size, at + PART_BYTES);
+        const body =
+          source instanceof Uint8Array
+            ? source.subarray(at, end)
+            : new Uint8Array(await source.slice(at, end).arrayBuffer());
+        if (body.byteLength !== end - at) throw new StorageError("other", "Short read during multipart upload");
+        hash?.update(body);
+        const partNumber = String(parts.length + 1);
+        const response = await send("PUT", key, {
+          query: { partNumber, uploadId },
+          body,
+          timeoutMs: PUT_FILE_TIMEOUT_MS,
+        });
+        if (!response.ok) throw await fail(response);
+        const tag = response.headers.get("etag");
+        if (!tag) throw new StorageError("other", "S3 did not return a part ETag");
+        const safe = tag.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+        parts.push(`<Part><PartNumber>${partNumber}</PartNumber><ETag>${safe}</ETag></Part>`);
+      }
+      if (hash && hash.digest("hex") !== expectedHash)
+        throw new StorageError("other", "File changed during multipart upload");
+      const body = new TextEncoder().encode(`<CompleteMultipartUpload>${parts.join("")}</CompleteMultipartUpload>`);
+      const result = await send("POST", key, {
+        query: { uploadId },
+        body,
+        contentType: "application/xml",
+        timeoutMs: PUT_FILE_TIMEOUT_MS,
+      });
+      const xml = await result.text();
+      // S3 can report an error inside a 200 response during final assembly.
+      if (!result.ok || /<Error[ >]/.test(xml) || !/<CompleteMultipartUploadResult[ >]/.test(xml)) {
+        throw s3Error(result.status, xml);
+      }
+    } catch (error) {
+      await send("DELETE", key, { query: { uploadId } }).catch(() => undefined);
+      throw error;
+    }
+  }
+
   async function object(key: string, timeoutMs?: number, signal?: AbortSignal) {
     const res = await send("GET", key, { ...(timeoutMs ? { timeoutMs } : {}), ...(signal ? { signal } : {}) });
     if (res.status === 404) {
@@ -209,12 +276,18 @@ export function createS3BlobStore(
   return {
     kind: "s3",
     async put(key, body, { contentType }) {
+      if (vertra && body.byteLength > VERTRA_PUT_LIMIT) return multipart(key, body, contentType);
       // 15 s is for a small object; a large one gets a second more for every 256 KB.
       const timeoutMs = (options.timeoutMs ?? 15_000) + Math.ceil(body.byteLength / (256 * 1024)) * 1000;
       const res = await send("PUT", key, { body, contentType, timeoutMs });
       if (!res.ok) throw await fail(res);
     },
-    async putFile(key, path, { contentType, sha256 }) {
+    async putFile(key, path, { contentType, sha256, size }) {
+      if (vertra && size > VERTRA_PUT_LIMIT) {
+        const file = Bun.file(path);
+        if (file.size !== size) throw new StorageError("other", "File size changed before multipart upload");
+        return multipart(key, file, contentType, sha256);
+      }
       const res = await send("PUT", key, {
         body: Bun.file(path),
         payloadHash: sha256,
@@ -313,10 +386,14 @@ export function createS3BlobStore(
       });
       if (!res.ok) throw await fail(res);
       const xml = await res.text();
-      return [...xml.matchAll(/<Key>([^<]*)<\/Key>/g)].map((m) => decodeXml(m[1] ?? "")).slice(0, limit);
+      return [...xml.matchAll(/<Key>([^<]*)<\/Key>/g)]
+        .map((m) => decodeXml(m[1] ?? ""))
+        .map((key) => (vertra ? logicalKey(key) : key))
+        .filter((key) => !vertra || key.startsWith(prefix))
+        .slice(0, limit);
     },
     async signedUrl(key, { expiresInSeconds, filename }) {
-      const { origin, host, path } = locate(settings, key);
+      const { origin, host, path } = address(key);
       const { amzDate, date } = amzDates(now());
       const expires = Math.max(1, Math.min(604_800, Math.round(expiresInSeconds)));
       const safeName = filename?.replace(/["\\\r\n]/g, "_");
