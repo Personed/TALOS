@@ -98,6 +98,27 @@ limpo e esse novo código. Mantenha o segredo principal, a chave do gateway e os
 demais hashes. Faça snapshots separados do servidor e dos computadores antes de
 qualquer troca. Consulte a [decisão de arquitetura](adr/9015-vertra-docker-computers.md).
 
+### Arquivos privados do espaço no Blob Storage
+
+Cada computador mantém seu disco em `/app`. A conexão S3 abaixo serve aos arquivos
+do espaço no TALOS. O SQLite, o pareamento e as pastas de trabalho locais continuam
+nos discos atuais.
+
+1. No painel da Vertra, crie uma chave com apenas `blob:read` e `blob:write`.
+   Restrinja a chave a uma pasta exclusiva do espaço, como `talos/equipe/`.
+   Obtenha o [par S3 da Vertra](https://docs.vertracloud.app/blob/s3-compatibility)
+   com essa chave em um ambiente privado. Não repasse a chave aos agentes.
+2. No TALOS, abra Configurações → Avançado → Armazenamento → Seu próprio
+   armazenamento → Conectar um armazenamento → Outro. Use o endpoint
+   `https://s3.vertracloud.dev`, a região `auto`, o bucket `private`, o prefixo
+   exato da chave e o estilo de caminho. Informe somente o par S3.
+3. Teste a conexão e ative somente depois de passar por escrita, leitura, listagem
+   e exclusão. Confira a leitura de um arquivo de teste no espaço.
+4. Os arquivos anteriores continuam acessíveis na origem. Se houver arquivos
+   para migrar, faça um snapshot do servidor antes da cópia. O TALOS remove os
+   objetos do armazenamento local à medida que a transferência avança.
+   Mantenha a chave ativa enquanto houver arquivos nessa pasta.
+
 ## Outros modos de instalação
 
 Este guia cobre o compose de produção validado localmente e o deploy nativo na Vertra Cloud.
