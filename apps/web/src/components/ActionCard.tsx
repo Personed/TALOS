@@ -279,10 +279,14 @@ function ConnectAppCardView({ card }: { card: ConnectAppCard }) {
     );
   }
   if (state === "connected" || state === "continuing") {
+    // The flow stays, in the same place as below: it connects the app and still has its last step to show.
     return (
-      <RequestDone done label={title}>
-        {t(state === "continuing" ? "actionCard.connect_app.continuing" : "actionCard.connected")}: <b>{title}</b>
-      </RequestDone>
+      <>
+        <RequestDone done label={title}>
+          {t(state === "continuing" ? "actionCard.connect_app.continuing" : "actionCard.connected")}: <b>{title}</b>
+        </RequestDone>
+        <ConnectFlowHost flow={flow} onChange={setFlow} onClose={() => setFlow(null)} />
+      </>
     );
   }
   if (state === "expired") {
