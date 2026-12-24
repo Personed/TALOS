@@ -16,7 +16,7 @@ coverage
 # (apps/web/src/legal/text.ts imports them with ?raw).
 docs/*
 !docs/legal
-# deploy/ stays out of the image, except the host updater and Kiri Compose files the server serves.
+# deploy/ stays out of the image, except installer assets and the Vertra entrypoints.
 deploy/*
 !deploy/update
 deploy/update/*
@@ -24,6 +24,9 @@ deploy/update/*
 !deploy/kiri
 deploy/kiri/*
 !deploy/kiri/docker-compose.yml
+!deploy/vertra
+deploy/vertra/*
+!deploy/vertra/*.sh
 *.log
 # Backups as SELF_HOSTING.md takes them.
 *.dump
