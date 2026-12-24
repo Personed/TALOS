@@ -9,10 +9,11 @@ RUN bun install --frozen-lockfile --filter='!@talos/mobile' --filter='!@talos/de
 FROM oven/bun:1.4.4
 WORKDIR /srv
 RUN apt-get update \
- && apt-get install -y --no-install-recommends ca-certificates curl git util-linux \
+ && apt-get install -y --no-install-recommends ca-certificates curl git util-linux ffmpeg \
     tigervnc-standalone-server xauth dbus-x11 xfce4-session xfwm4 xfce4-panel xfdesktop4 \
     xfce4-settings thunar xfce4-terminal adwaita-icon-theme fonts-dejavu-core \
     python3 python3-gi python3-xlib xdotool scrot at-spi2-core \
+ && ffprobe -version >/dev/null \
  && rm -rf /var/lib/apt/lists/* /usr/share/doc /usr/share/man \
  && curl -fsSL --retry 3 https://github.com/vercel-labs/agent-browser/releases/download/v0.42.0/agent-browser-linux-x64 -o /usr/local/bin/agent-browser \
  && echo 'b69e0f5ea76dcb51f8f75da6bcb87c7f4d81f79b5738f1f08bd121b51cb3dc57  /usr/local/bin/agent-browser' | sha256sum -c - \

@@ -55,6 +55,8 @@ export interface ToolContext {
    * do is the run policy's (`run-policy.ts`), read from who is behind the run, never from this flag.
    */
   background?: boolean;
+  /** A server-initiated read must still resolve to this same read and proceed without asking. */
+  routineRead?: string;
   /**
    * The call runs because a person approved it (`executeApproved`): the computer runs its command even
    * when its command policy would hold it. Never set from a call's input.

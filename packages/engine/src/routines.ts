@@ -114,6 +114,7 @@ import {
 } from "./routine-hooks";
 import { afterRoutineRunEnded, endRoutineRun } from "./routine-ledger";
 import { startRoutineRun } from "./routine-room";
+import { scriptKey } from "./routine-script";
 import { pauseRoutine, personCanPost, type RoutinePausedReason, retireSpentOnce } from "./routine-state";
 import {
   cronToRule,
@@ -3053,6 +3054,9 @@ async function fireClaimedRun(deps: RoutineDeps, run: RunRow) {
     // The day's opening thinks with the agent's own AI, not the ronda's or routine's lighter model (ADR 9005 §4, doug-0085).
     ...(opening ? {} : ownBrain ? { brain: ownBrain } : rondaModel),
   };
+  if (routine.triggerType === "schedule" && !widget && !isRondaTarget(routine.target) && !run.event) {
+    brief.scriptKey = scriptKey(routine, brief);
+  }
   // The widget shows it is being redone (its last data stays on screen).
   if (widget) await widgetRunStarting(deps, routine.orgId, widget.widgetId);
   const started = await startRoutineRun(deps, {

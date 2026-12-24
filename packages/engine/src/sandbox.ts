@@ -1,9 +1,11 @@
 import {
+  ACCESS_PROTOCOL,
   AGENT_FOLDERS_PROTOCOL,
   type EphemeralSandboxes,
   type PubSub,
   SANDBOX_LIMITS,
   type SandboxProvider,
+  workspacePath,
 } from "@talos/adapters";
 import { type Database, eq, schema } from "@talos/db";
 import { getAgent, getAgentCached } from "./agents";
@@ -14,6 +16,7 @@ import type { WorkspaceComputer } from "./context";
 import { checkDeviceUse, noteDeviceInUse, pickDevice, seenAgo, waitHint, workspaceDevices } from "./device-resolve";
 import { ForbiddenError, NotFoundError } from "./errors";
 import { cutText, cutTextEnd } from "./format";
+import { fullMachinePath } from "./machine-access";
 import { computerBackSoon, type MachineCaller } from "./machine-hub";
 import { createMachineSandboxProvider } from "./machine-provider";
 import { computerPreparing } from "./machine-provisioning";
@@ -427,6 +430,24 @@ export async function getAgentComputer(
 ): Promise<AgentComputerView> {
   await requireComputerManager(db, actorId, orgId, agentId);
   return { target: await computerTarget(db, orgId, agentId) };
+}
+
+/** POSIX single-quote escaping for shell command arguments (never build a shell string from raw input). */
+export const shellQuote = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
+
+/**
+ * A computer file tool's path: relative to the agent's folder, or absolute on a connected computer that grants folders
+ * (protocol 10), where the runner checks it against the folders allowed for this agent (`not_allowed`).
+ */
+export function toolPath(
+  raw: string,
+  info: Awaited<ReturnType<typeof agentComputerInfo>>,
+  hasComputer = false,
+): string {
+  return (
+    ((hasComputer || (info.kind === "machine" && info.protocol >= ACCESS_PROTOCOL)) && fullMachinePath(raw)) ||
+    workspacePath(raw)
+  );
 }
 
 /** Keeps the start and end of long output, cutting the middle. */

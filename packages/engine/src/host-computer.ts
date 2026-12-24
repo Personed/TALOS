@@ -72,7 +72,7 @@ const OSES = new Set(["linux", "darwin", "windows"]);
  * Who made an organization is recorded only on its #general (`createOrganization`), which can't be renamed
  * or archived. A role alone isn't enough: an organization's owner can make anyone an admin.
  */
-async function servedOrgs(db: Database, ownerId: string, orgId?: string) {
+export async function servedOrgs(db: Database, ownerId: string, orgId?: string) {
   const rows = await db
     .select({
       id: organizations.id,

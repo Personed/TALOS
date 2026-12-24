@@ -1636,7 +1636,12 @@
               !n.parentElement.closest("[aria-hidden='true'],.portal-mark,.ac-avatar,.ac-rolemark")
             )
               lines.push(...textRects(n));
-          if (lineCount(lines) === 1 && lines.some((t) => sameLine(t, box))) caps = capsAt(before);
+          if (lineCount(lines) === 1 && lines.some((t) => sameLine(t, box))) {
+            caps = capsAt(before, () => glyph.getBoundingClientRect());
+            // Splitting a label can change kerning and wrap its whole control onto the next flex line.
+            // Do not compare the old glyph position with the new line's capitals.
+            if (caps && Math.abs(caps.beside.top - box.top) > 0.5) continue;
+          }
         }
         if (!caps) continue;
         const px = (box.top + box.bottom) / 2 - caps.mid;

@@ -266,7 +266,13 @@ describe("sending and reading", () => {
     const { chats } = await listWhatsAppChats(deps, f.owner.id, f.org.id, account.id);
     const chatId = chats[0]?.id as string;
     const first = (await listWhatsAppMessages(deps, f.owner.id, f.org.id, account.id, chatId)).messages[0];
-    await sendWhatsAppText(deps, f.owner.id, f.org.id, account.id, { chatId, text: " oi, Ana ", replyToId: first?.id });
+    const sent = await sendWhatsAppText(deps, f.owner.id, f.org.id, account.id, {
+      chatId,
+      text: " oi, Ana ",
+      replyToId: first?.id,
+    });
+    expect(sent.chatId).toBe(chatId);
+    expect(typeof sent.messageId).toBe("string");
     const send = gateway.last("send");
     expect(send).toMatchObject({ to: ANA, text: "oi, Ana", replyTo: "A1" });
     // The gateway's own event for what it sent: the same message, not a second one.
@@ -281,8 +287,23 @@ describe("sending and reading", () => {
     const listed = async () => (await listWhatsAppChats(deps, f.owner.id, f.org.id, account.id)).chats[0];
     let mine = (await read()).messages.filter((m) => m.fromMe);
     expect(mine).toHaveLength(1);
+    expect(mine[0]?.id).toBe(sent.messageId);
     expect(await listed()).toMatchObject({ lastFromMe: true, lastStatus: "sent" });
     expect(mine[0]).toMatchObject({ body: "oi, Ana", status: "sent", sentByUserId: f.owner.id, replyToId: first?.id });
+
+    // Webhook-race path (!stored.fresh): gateway echo arrives before sendWhatsAppText persists; messageId is still returned.
+    const nextWaId = "SENT2";
+    await post(
+      event("SendMessage", {
+        Info: { Chat: ANA, Sender: ANA, ID: nextWaId, Timestamp: "2026-11-13T12:00:05Z" },
+        Message: { conversation: "segunda" },
+      }),
+    );
+    const raced = await sendWhatsAppText(deps, f.owner.id, f.org.id, account.id, { chatId, text: "segunda" });
+    const allMine = (await read()).messages.filter((m) => m.fromMe);
+    const racedRow = allMine.find((m) => m.body === "segunda");
+    expect(raced.messageId).toBe(racedRow?.id);
+    expect(racedRow?.sentByUserId).toBe(f.owner.id);
 
     await post(event("Receipt", { Chat: ANA, MessageIDs: ["SENT1"] }, { state: "Read" }));
     await post(event("Receipt", { Chat: ANA, MessageIDs: ["SENT1"] }, { state: "Delivered" }));

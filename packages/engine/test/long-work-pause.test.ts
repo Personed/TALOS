@@ -37,7 +37,7 @@ import {
   testWidget,
 } from "../src";
 import { monthStartUtc } from "../src/usage";
-import { addMember, type Fixture, setup } from "./fixtures";
+import { addMember, type Fixture, orderLookups, setup } from "./fixtures";
 import { pairMachine } from "./machine-fixtures";
 
 /** ADR 0118: long work pauses at 99% of its plan or budget, picks up at the reset, and Continuar agora lets it go on. */
@@ -151,7 +151,7 @@ const post = (fx: Fixture, body: string, userId = fx.owner.id) =>
   postPersonMessage({ db: fx.db, pubsub: fx.pubsub }, userId, fx.org.id, fx.general.id, { body });
 
 test("at 99% of its budget a long run parks between steps with a card; a short reply finishes", async () => {
-  f = await setup({ contextTools: true, budgetNanoUsd: BUDGET, reply: stepper(12) });
+  f = await setup({ toolSources: [orderLookups], budgetNanoUsd: BUDGET, reply: stepper(12) });
   await spend(f, 99);
   await post(f, "@dev analisa os pedidos");
   await drainOutbox(f.db, f.handlers);
@@ -178,7 +178,7 @@ test("at 99% of its budget a long run parks between steps with a card; a short r
 });
 
 test("a short reply at 99% of its budget finishes, with no card", async () => {
-  f = await setup({ contextTools: true, budgetNanoUsd: BUDGET, reply: stepper(2) });
+  f = await setup({ toolSources: [orderLookups], budgetNanoUsd: BUDGET, reply: stepper(2) });
   await spend(f, 99);
   await post(f, "@dev oi");
   await drainOutbox(f.db, f.handlers);
@@ -187,7 +187,7 @@ test("a short reply at 99% of its budget finishes, with no card", async () => {
 });
 
 test("Continuar agora: who may press it lets the run go on once; a person's message meanwhile gets its own run", async () => {
-  f = await setup({ contextTools: true, budgetNanoUsd: BUDGET, reply: stepper(12) });
+  f = await setup({ toolSources: [orderLookups], budgetNanoUsd: BUDGET, reply: stepper(12) });
   await spend(f, 99);
   await post(f, "@dev analisa os pedidos");
   await drainOutbox(f.db, f.handlers);
@@ -225,9 +225,8 @@ test("told in the chat to ignore the limit, the agent goes on past the pause lin
   // The run that hears it calls `ignore_usage_limit`, then works 10 more steps at 99%: no later check pauses it.
   const extra = (text: string) => text.split("pedido extra").length - 1;
   f = await setup({
-    contextTools: true,
     budgetNanoUsd: BUDGET,
-    toolSources: [createUsageToolSource()],
+    toolSources: [orderLookups, createUsageToolSource()],
     reply: (req, call) => {
       const text = JSON.stringify(req);
       if (!text.includes("ignora o limite")) return stepper(12)(req, call);
@@ -259,7 +258,7 @@ test("told in the chat to ignore the limit, the agent goes on past the pause lin
 });
 
 test("only who may press Continuar agora can tell the agent to ignore the limit", async () => {
-  f = await setup({ contextTools: true, budgetNanoUsd: BUDGET, reply: stepper(12) });
+  f = await setup({ toolSources: [orderLookups], budgetNanoUsd: BUDGET, reply: stepper(12) });
   await spend(f, 99);
   await post(f, "@dev analisa os pedidos");
   await drainOutbox(f.db, f.handlers);
@@ -280,7 +279,7 @@ test("only who may press Continuar agora can tell the agent to ignore the limit"
 
 test("Continuar agora from outside the card's conversation: the run's people may, nobody else", async () => {
   // The card of a run that answers another agent sits in the agents' DM, which no person is a member of.
-  f = await setup({ contextTools: true, budgetNanoUsd: BUDGET, reply: stepper(12) });
+  f = await setup({ toolSources: [orderLookups], budgetNanoUsd: BUDGET, reply: stepper(12) });
   await spend(f, 99);
   await post(f, "@dev analisa os pedidos");
   await drainOutbox(f.db, f.handlers);
@@ -304,7 +303,7 @@ test("Continuar agora from outside the card's conversation: the run's people may
 
 test("a person's message during a pause is answered by a run of its own", async () => {
   f = await setup({
-    contextTools: true,
+    toolSources: [orderLookups],
     budgetNanoUsd: BUDGET,
     reply: (req, call) => (JSON.stringify(req).includes("tudo bem") ? { chunks: ["Tudo."] } : stepper(12)(req, call)),
   });
@@ -496,7 +495,7 @@ test("from 90% of its plan the agent reads where it stands; at 50% it doesn't", 
 
 test("a paused mission: a person's question in its thread gets an answer, its notices wait for the work", async () => {
   f = await setup({
-    contextTools: true,
+    toolSources: [orderLookups],
     budgetNanoUsd: BUDGET,
     reply: (req, call) =>
       JSON.stringify(req).includes("qual o status") ? { chunks: ["Pausado."] } : stepper(12)(req, call),
@@ -550,7 +549,7 @@ test("a paused mission: a person's question in its thread gets an answer, its no
 });
 
 test("over the budget's line only by other calls' reservations: it looks again soon, not next month", async () => {
-  f = await setup({ contextTools: true, budgetNanoUsd: BUDGET, reply: stepper(12) });
+  f = await setup({ toolSources: [orderLookups], budgetNanoUsd: BUDGET, reply: stepper(12) });
   await spend(f, 84);
   const period = monthStartUtc(new Date()).toISOString().slice(0, 10);
   const hold = (reservedNanoUsd: number) =>
@@ -757,7 +756,7 @@ test("a widget's refresh isn't long work by kind: at 99% of the plan its slot ru
 });
 
 test("a run canceled while paused: its card says it won't run, and Continuar agora on it starts nothing", async () => {
-  f = await setup({ contextTools: true, budgetNanoUsd: BUDGET, reply: stepper(12) });
+  f = await setup({ toolSources: [orderLookups], budgetNanoUsd: BUDGET, reply: stepper(12) });
   await spend(f, 99);
   await post(f, "@dev analisa os pedidos");
   await drainOutbox(f.db, f.handlers);

@@ -2,6 +2,7 @@ import { afterEach, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
 import {
   copyFileSync,
+  existsSync,
   mkdirSync,
   readdirSync,
   readFileSync,
@@ -3923,5 +3924,106 @@ test.if(posix)(
     expect(res.final).toMatchObject({ type: "done" });
     expect(res.events).toContainEqual({ type: "compaction", status: "completed", trigger: "requested" });
     expect(spawns()).toHaveLength(1);
+  },
+);
+
+test.if(posix)(
+  "a session resumed after its process died with commands in the background: their empty result is never the answer",
+  async () => {
+    await withCli(NOW_CLI, async () => {
+      const { m, spawns, turn } = setup();
+      const resumed = { session: { id: SESSION(1), resume: true } };
+      const r = await turn(1, "ORPHANS go on", resumed);
+      expect(spawns()[0]?.args).toContain("--resume");
+      expect(r.final).toMatchObject({ type: "done", text: "echo 1: ORPHANS go on" });
+      expect(r.events.filter((e) => e.type === "done")).toHaveLength(1);
+      // The answer didn't run with nobody listening: the process is clean, and takes the next turn.
+      const proc = m.process(AGENT.id, SESSION(1));
+      expect(proc?.onItsOwn).toBe(false);
+      expect(proc?.ownTurns).toBe(0);
+      expect((await turn(2, "after", resumed)).final).toMatchObject({ type: "done", text: "echo 2: after" });
+      expect(spawns()).toHaveLength(1);
+    });
+  },
+);
+
+test.if(posix)(
+  "added or updated req.skills triggers cli_config_restart and updates --plugin-dir while identical skills stay warm",
+  async () => {
+    const logs: string[] = [];
+    const { m, home, spawns, turn } = setup({ log: (l) => logs.push(l) });
+    const s1 = { slug: "edit-falando", description: "Edit speaking video.", body: "# Edit falando\nUse motor." };
+    const s2 = { slug: "captions-overlay", description: "Captions overlay.", body: "# Captions overlay" };
+
+    expect((await turn(1, "STATE", { model: "sonnet", skills: [s1] })).final).toMatchObject({ type: "done" });
+    expect(spawns()).toHaveLength(1);
+    const pluginSkillPath = (slug: string) => path.join(home, "brains", "skills", AGENT.id, "skills", slug, "SKILL.md");
+    expect(existsSync(pluginSkillPath("edit-falando"))).toBe(true);
+    expect(existsSync(pluginSkillPath("captions-overlay"))).toBe(false);
+
+    // Same skills (even in different array order): keeps warm CLI process without restart.
+    expect((await turn(2, "STATE", { model: "sonnet", skills: [s1] })).final).toMatchObject({ type: "done" });
+    expect(spawns()).toHaveLength(1);
+    expect(m.configRestartCount).toBe(0);
+
+    // Adding a newly installed skill restarts cleanly and updates the mounted plugin folder.
+    expect((await turn(3, "STATE", { model: "sonnet", skills: [s1, s2] })).final).toMatchObject({ type: "done" });
+    expect(spawns()).toHaveLength(2);
+    expect(m.configRestartCount).toBe(1);
+    expect(logs.some((l) => l === "claude cli_config_restart reason=configuration-change fields=skills count=1")).toBe(
+      true,
+    );
+    expect(existsSync(pluginSkillPath("captions-overlay"))).toBe(true);
+    expect(spawns()[1]?.args.slice(-2)).toEqual(["--resume", SESSION(1)]);
+
+    // Reordered identical skills keep the warm process; modified body restarts cleanly.
+    expect((await turn(4, "STATE", { model: "sonnet", skills: [s2, s1] })).final).toMatchObject({ type: "done" });
+    expect(spawns()).toHaveLength(2);
+    expect(m.configRestartCount).toBe(1);
+
+    const s2Updated = { ...s2, body: "# Captions overlay v2" };
+    expect((await turn(5, "STATE", { model: "sonnet", skills: [s1, s2Updated] })).final).toMatchObject({
+      type: "done",
+    });
+    expect(spawns()).toHaveLength(3);
+    expect(m.configRestartCount).toBe(2);
+    expect(readFileSync(pluginSkillPath("captions-overlay"), "utf8")).toContain("# Captions overlay v2");
+  },
+);
+
+test.if(posix)(
+  "background commands survive skill updates until idle, while a removed skill takes effect immediately",
+  async () => {
+    const { m, spawns, turn } = setup();
+    const skill = (slug: string) => ({ slug, description: `${slug}.`, body: `# ${slug}` });
+    const [a, b, c] = [skill("a"), skill("b"), skill("c")];
+    expect((await turn(1, "SERVE the app", { skills: [a, b] })).final).toMatchObject({ type: "done" });
+    const server = m.process(AGENT.id, SESSION(1));
+
+    // One more, and one whose words changed: they wait, and the turn is answered beside the server.
+    const more = await turn(2, "hi", { skills: [a, { ...b, body: "# b v2" }, c] });
+    expect(more.final).toMatchObject({ type: "done", text: "echo 2: hi" });
+    expect(server?.exited).toBe(false);
+    expect(spawns()).toHaveLength(1);
+
+    // The full list still includes every skill this process started with.
+    const full = Array.from({ length: 100 }, (_, i) => skill(`s${i}`));
+    expect((await turn(3, "hi", { skills: [a, b, ...full.slice(2)] })).final).toMatchObject({ type: "done" });
+    expect(server?.exited).toBe(false);
+    expect(spawns()).toHaveLength(1);
+    expect(m.configRestartCount).toBe(0);
+
+    // The server over, the skills come in.
+    await turn(4, "UNSERVE", { skills: [a, b, c] });
+    expect(spawns()).toHaveLength(1);
+    await turn(5, "hi", { skills: [a, b, c] });
+    expect(spawns()).toHaveLength(2);
+    expect(m.configRestartCount).toBe(1);
+
+    // Taken from the agent: never kept, whatever runs.
+    await turn(6, "SERVE the app", { skills: [a, b, c] });
+    await turn(7, "hi", { skills: [a, b, ...full.slice(2)] });
+    expect(spawns()).toHaveLength(3);
+    expect(m.configRestartCount).toBe(2);
   },
 );

@@ -121,6 +121,8 @@ export function toolDetail(name: string, input: Record<string, unknown> | undefi
     case "load_skill":
     case "browser_profile":
       return short(i.name);
+    case "finish_stage":
+      return short(i.stage);
     case "read_skill_file": {
       const skill = short(i.name);
       const path = typeof i.path === "string" ? i.path : "";

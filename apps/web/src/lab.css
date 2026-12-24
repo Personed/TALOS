@@ -2461,10 +2461,15 @@ html:not([data-pointer]) .lab-sessions__close:focus-visible {
     flex: 0 1 auto;
   }
   html[data-shape="lab"] .lab-head__pill {
+    gap: var(--icon-gap);
     height: auto;
     min-height: 40px;
     padding-block: 2px;
     padding-inline-end: 12px;
+  }
+  /* The compact pill is a flex row, not the default header's floated face. Its gap already spaces the name. */
+  html[data-shape="lab"] .lab-head__pill > .ac-avatar {
+    margin-right: 0;
   }
   html[data-shape="lab"] .lab-head .lab-head__name {
     font-size: 16px;

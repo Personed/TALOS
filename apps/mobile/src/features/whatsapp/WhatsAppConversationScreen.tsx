@@ -1,5 +1,6 @@
 import {
   ApiError,
+  isLocalWhatsAppMessage,
   keys,
   useApi,
   useDeleteWhatsAppMessage,
@@ -8,6 +9,7 @@ import {
   useMe,
   useReactWhatsApp,
   useReadWhatsAppChat,
+  useRetryLocalWhatsAppMessage,
   useRetryWhatsAppMessage,
   useSendWhatsApp,
   useSendWhatsAppSuggestion,
@@ -22,6 +24,7 @@ import {
   type WhatsAppMessage,
   type WhatsAppQuote,
   whatsappFileUrl,
+  whatsappMessageKey,
   whatsappPhotoUrl,
 } from "@talos/client";
 import { formatClock } from "@talos/client/lib/format";
@@ -166,7 +169,8 @@ export function WhatsAppConversationScreen({ accountId, chatId }: { accountId: s
   const account = overview.data?.accounts.find((a) => a.id === accountId);
   const query = useWhatsAppMessages(orgId, accountId, chatId);
   useWhatsAppKeepFresh(keys.whatsappMessages(orgId, accountId, chatId), CHAT_FRESH_MS);
-  const send = useSendWhatsApp(orgId, accountId);
+  const send = useSendWhatsApp(orgId, accountId, { formatError: say });
+  const retryLocal = useRetryLocalWhatsAppMessage(orgId, accountId, { formatError: say });
   const sendSuggestion = useSendWhatsAppSuggestion(orgId, accountId);
   const dismissSuggestion = useDismissWhatsAppSuggestion(orgId, accountId);
   const retry = useRetryWhatsAppMessage(orgId, accountId);
@@ -357,17 +361,20 @@ export function WhatsAppConversationScreen({ accountId, chatId }: { accountId: s
     setText("");
     const reply = replyTo;
     setReplyTo(null);
-    send.mutate(
-      { chatId, text: body, replyToId: reply?.id ?? null },
-      {
-        // What didn't go comes back to the field, unless the person already wrote something else there.
-        onError: (e) => {
-          failed(e);
-          setText((now) => now || body);
-          setReplyTo((now) => now ?? reply);
+    void send
+      .mutateAsync({
+        chatId,
+        text: body,
+        replyToId: reply?.id ?? null,
+        quote: reply,
+        ...(canRetry ? { keepFailed: true } : {}),
+      })
+      .then(
+        (res) => {
+          if (res?.failed) toast({ title: res.error || w.tick.failed, icon: "x" });
         },
-      },
-    );
+        (e) => failed(e),
+      );
     list.current?.scrollToOffset({ offset: 0, animated: true });
   };
   const addEmoji = (emoji: string) => {
@@ -494,6 +501,7 @@ export function WhatsAppConversationScreen({ accountId, chatId }: { accountId: s
   }, []);
   const openMenu = useCallback((m: WhatsAppMessage) => {
     if (m.kind === "deleted") return;
+    if (isLocalWhatsAppMessage(m) && !m.body) return;
     haptics.medium();
     setMenuFor(m);
   }, []);
@@ -573,7 +581,7 @@ export function WhatsAppConversationScreen({ accountId, chatId }: { accountId: s
             ref={list}
             inverted
             data={rows}
-            keyExtractor={(row) => row.id}
+            keyExtractor={(row) => (row.type === "one" ? whatsappMessageKey(row.message) : row.id)}
             keyboardDismissMode="interactive"
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={styles.list}
@@ -636,12 +644,20 @@ export function WhatsAppConversationScreen({ accountId, chatId }: { accountId: s
                   {item.type !== "album" && newest.fromMe && newest.status === "failed" ? (
                     <FailedLine
                       onRetry={
-                        canRetry && newest.kind === "text" && connected
-                          ? () => retry.mutate(newest.id, { onError: failed })
-                          : undefined
+                        isLocalWhatsAppMessage(newest) && connected
+                          ? () =>
+                              void retryLocal(chatId, newest.id).then(
+                                (res) => {
+                                  if (res?.failed) toast({ title: res.error || w.tick.failed, icon: "x" });
+                                },
+                                (e) => failed(e),
+                              )
+                          : !isLocalWhatsAppMessage(newest) && canRetry && newest.kind === "text" && connected
+                            ? () => retry.mutate(newest.id, { onError: failed })
+                            : undefined
                       }
-                      busy={retry.isPending && retry.variables === newest.id}
-                      disabled={retry.isPending}
+                      busy={!isLocalWhatsAppMessage(newest) && retry.isPending && retry.variables === newest.id}
+                      disabled={!isLocalWhatsAppMessage(newest) && retry.isPending}
                     />
                   ) : null}
                 </View>
@@ -1078,10 +1094,12 @@ const Bubble = memo(function Bubble({
   const sender = mine ? author || w.you : group ? m.senderName || showPhone(m.senderPhone) || w.unknown : title;
   const clock = formatClock(i18n.language, m.at);
   const reactions = m.reactions ?? [];
+  const tickStatus = m.local === "pending" ? "sending" : m.status;
+  const local = isLocalWhatsAppMessage(m);
   const stamp = (
-    <View style={styles.stamp} accessible accessibilityLabel={[clock, mine ? w.tick[m.status] : ""].join(" ")}>
+    <View style={styles.stamp} accessible accessibilityLabel={[clock, mine ? w.tick[tickStatus] : ""].join(" ")}>
       <RNText style={[styles.clock, { color: meta }]}>{clock}</RNText>
-      {mine ? <WaTicks status={m.status} color={meta} read={wa.read} failed={wa.danger} /> : null}
+      {mine ? <WaTicks status={tickStatus} color={meta} read={wa.read} failed={wa.danger} /> : null}
     </View>
   );
   const menu = () => onMenu(m);
@@ -1104,7 +1122,7 @@ const Bubble = memo(function Bubble({
     ) : null;
   if (shape === "sticker") {
     return (
-      <SwipeToReply onReply={() => onReply(m)} enabled={m.kind !== "deleted"}>
+      <SwipeToReply onReply={() => onReply(m)} enabled={m.kind !== "deleted" && !local}>
         <Pressable
           onLongPress={menu}
           delayLongPress={320}
@@ -1137,11 +1155,11 @@ const Bubble = memo(function Bubble({
   const whiteStamp = (
     <View style={styles.stamp}>
       <RNText style={[styles.clock, { color: "#FFFFFF" }]}>{clock}</RNText>
-      {mine ? <WaTicks status={m.status} color="#FFFFFF" read="#D97706" failed="#FFFFFF" /> : null}
+      {mine ? <WaTicks status={tickStatus} color="#FFFFFF" read="#D97706" failed="#FFFFFF" /> : null}
     </View>
   );
   return (
-    <SwipeToReply onReply={() => onReply(m)} enabled={m.kind !== "deleted"}>
+    <SwipeToReply onReply={() => onReply(m)} enabled={m.kind !== "deleted" && !local}>
       <Pressable
         onLongPress={menu}
         delayLongPress={320}

@@ -266,6 +266,78 @@ describe("executor + background work: computer drops never close work as Conclu�
     expect(seen.length).toBe(5);
   });
 
+  test("a restart of ours cuts the turn: it resumes as the computer reconnects, not when the grace ends, and an empty turn with the computer online says nothing about it being gone", async () => {
+    const fx = await setup();
+    f = fx;
+    const machineId = await computerAgent(fx);
+    let online = true;
+    const { brain, seen } = scriptedComputerBrain(async function* (n) {
+      if (n === 0) {
+        const [run] = await fx.db.select().from(schema.agentRuns);
+        await moveToBackground({ db: fx.db, pubsub: fx.pubsub }, must(run, "run").id, {
+          how: "agent",
+          title: "Renderizar o vídeo",
+          say: "Vou cuidar disso.",
+        });
+        yield {
+          type: "tool_call",
+          id: "t-1",
+          name: "Bash",
+          input: { command: "blender -b cena.blend" },
+          executed: { content: "quadro 46" },
+        };
+        online = false;
+        yield {
+          type: "error",
+          code: "machine_offline",
+          message: "The connection to maus-rbx dropped.",
+          retryable: true,
+          serverStop: true,
+        };
+        return;
+      }
+      yield { type: "done", text: n === 1 ? "" : "Vídeo pronto." };
+    });
+    const handlers = createJobHandlers({
+      ...fx.jobDeps,
+      brains: { claude_code: () => brain },
+      machines: { status: async (id) => statusOf(id, { online, lastSeenAt: new Date().toISOString() }) },
+      workRecoveryBackoffMs: [0, 0, 0, 0, 0],
+    });
+    await post(fx, "@dev renderize o vídeo");
+    await drainOutbox(fx.db, handlers);
+    expect(seen).toHaveLength(1);
+
+    // The check at the end of the grace is minutes away. A duplicate reconnect must not queue a second turn.
+    const [pending] = await fx.db
+      .select()
+      .from(schema.outbox)
+      .where(and(eq(schema.outbox.kind, "agent_run.execute"), eq(schema.outbox.status, "pending")));
+    const grace = must(pending, "pending drop check");
+    expect(grace.dedupeKey).toContain(":drop_grace:");
+    expect(grace.nextAttemptAt.getTime()).toBeGreaterThan(Date.now());
+    online = true;
+    const reconnect = () => revisitOpenWork({ db: fx.db, pubsub: fx.pubsub }, { machineId, trigger: "reconnect" });
+    expect((await reconnect()).resumedRuns).toHaveLength(1);
+    expect((await reconnect()).resumedRuns).toHaveLength(0);
+    await drainOutbox(fx.db, handlers);
+    expect(seen).toHaveLength(3);
+
+    // When that old check finally runs, its wait is over. It must not repeat a completed delivery.
+    await fx.db
+      .update(schema.outbox)
+      .set({ nextAttemptAt: new Date(0) })
+      .where(eq(schema.outbox.id, grace.id));
+    await drainOutbox(fx.db, handlers);
+    expect(seen).toHaveLength(3);
+
+    const [work] = await fx.db.select().from(schema.agentWorks);
+    expect(work?.status).toBe("done");
+    const msgs = await timeline(fx);
+    expect(msgs.filter((m) => m.body === "Vídeo pronto.")).toHaveLength(1);
+    expect(msgs.filter((m) => String(m.meta.bodyCode).startsWith("work_computer_"))).toEqual([]);
+  });
+
   test("endWork belt-and-suspenders: never closes work as done when run ended done with no report after error steps", async () => {
     const fx = await setup();
     f = fx;

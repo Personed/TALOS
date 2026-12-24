@@ -192,9 +192,7 @@ export async function cliSessionTurn<T extends TurnText>(
         body: k.body,
       }))
     : [];
-  const autoCliKnowledge = canLoadSkill
-    ? defaultKnowledgeCliSkills(dbSlugs, [standing, turn.trigger].filter(Boolean).join("\n"))
-    : [];
+  const autoCliKnowledge = canLoadSkill ? defaultKnowledgeCliSkills(dbSlugs, standing) : [];
   const autoSlugs = new Set(autoCliKnowledge.map((k) => k.slug));
   const skills = canLoadSkill
     ? [...dbSkills, ...autoCliKnowledge, ...explicitCliKnowledge.filter((k) => !autoSlugs.has(k.slug))]

@@ -943,6 +943,8 @@ export function buildEngine(o: EngineOptions) {
       }),
       // The goal of the work and how to know it's done, read by the turn-end judge (docs/adr/doug-0042).
       lazyEngineToolSource(() => import("@talos/engine/run-goal"), "createGoalToolSource", undefined),
+      // Verify stage outputs on the agent's computer before starting the next session (ADR doug-0198).
+      lazyEngineToolSource(() => import("@talos/engine/run-stages"), "createStageToolSource", sandbox),
       // The option it would use among the files its reply offers (`meta.pick`): checked in the apps, with "Usar".
       lazyEngineToolSource(() => import("@talos/engine/file-pick"), "createFilePickToolSource", undefined),
       // A GIF or the agent's sticker when asked (ADR 0091): listed by the workspace's switches and the agent's.

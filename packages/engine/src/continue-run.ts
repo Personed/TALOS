@@ -1,6 +1,7 @@
 import type { PubSub } from "@talos/adapters";
 import { and, type Database, eq, gte, inArray, schema, sql } from "@talos/db";
 import { recordAudit } from "./audit";
+import { messageRoot, runAuthority } from "./authority";
 import { AUTO_CONTINUE_MAX, autoContinueLine } from "./auto-continue";
 import { runBrainOf } from "./brains/select";
 import { canceledBy, mayStopRun, runRequester } from "./cancel";
@@ -144,8 +145,10 @@ export async function autoContinueRun(
   const done = carried?.autoContinued ?? 0;
   if (!carried || done >= max || !stopped.replyMessageId) return null;
   const reply = await getMessage(db, stopped.orgId, stopped.replyMessageId);
-  const ended = reply?.meta.stepLimit as { stuck?: unknown; continuedRunId?: unknown } | undefined;
-  if (!reply || reply.deletedAt || !ended || ended.stuck || ended.continuedRunId) return null;
+  const ended = reply?.meta.stepLimit as
+    | { stuck?: unknown; researchLimit?: unknown; continuedRunId?: unknown }
+    | undefined;
+  if (!reply || reply.deletedAt || !ended || ended.stuck || ended.researchLimit || ended.continuedRunId) return null;
   // The person who asked can still post here (they may have left the channel or the workspace meanwhile).
   if (!(await personCanPost(db, stopped.orgId, row.requester, stopped.channelId))) return null;
   const transcript = continuedTranscript(carried, autoContinueLine(done + 1, max));
@@ -220,6 +223,18 @@ async function startContinuation(deps: { db: Database; pubsub?: PubSub }, c: Con
   if (busy) throw new ConflictError("This agent is already working here", "run.agent_busy");
 
   if (c.request) transcript.request = withoutSteerNote(c.request);
+  // Preserve requester permissions/authority if the continuation trigger message (e.g. a system wait/work card)
+  // does not chain back to the original requester on its own.
+  if (!transcript.steeredBy) {
+    const replyRoot = await messageRoot(db, orgId, reply.id).catch(() => ({ kind: "agent" as const }));
+    if (replyRoot.kind === "agent") {
+      const priorAuth = await runAuthority(db, stopped).catch(() => null);
+      if (priorAuth?.kind === "person") {
+        transcript.steeredBy = priorAuth.personId;
+        if (priorAuth.relayed) transcript.steeredRelayed = true;
+      }
+    }
+  }
   // What people passed on to the work that it never read before it stopped (`endWork`): the next run reads it first,
   // each from someone who can still post here.
   const unread = stopped.workId ? stopped.transcript?.unreadAsks : undefined;

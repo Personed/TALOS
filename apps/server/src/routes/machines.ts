@@ -22,6 +22,7 @@ import { currentOrgLogo } from "@talos/engine/avatars";
 import { computerQueue } from "@talos/engine/computer-queue";
 import { safeEqual } from "@talos/engine/crypto";
 import { startLinkedDeviceCode } from "@talos/engine/device-links";
+import { claimDockerComputer } from "@talos/engine/docker-computers";
 import { NotFoundError, ValidationError } from "@talos/engine/errors";
 import { openFilePull } from "@talos/engine/file-pulls";
 import { hostComputerState, hostKey, restoreHostComputer, syncHostComputer } from "@talos/engine/host-computer";
@@ -1802,7 +1803,13 @@ export function registerMachinePublicRoutes(api: OpenAPIHono, deps: AppDeps) {
       const ip = requestLimitIp(c.req.raw.headers, config.TRUSTED_PROXIES);
       const limit = await adapters.rateLimiter.consume(`machine-device-poll:${ip}`, DEVICE_POLL_LIMIT);
       if (!limit.allowed) return c.json({ error: "slow_down" as const }, 400);
-      const result = await pollDeviceToken({ db, pubsub: adapters.pubsub }, c.req.valid("json").deviceCode);
+      c.header("Cache-Control", "no-store");
+      const { deviceCode } = c.req.valid("json");
+      const provision = { db, pubsub: adapters.pubsub };
+      const result =
+        config.MACHINE_PROVISIONING === "docker" && config.DOCKER_ENROLLMENT_SHA256 && deviceCode.startsWith("tdk1_")
+          ? await claimDockerComputer({ ...provision, hashes: config.DOCKER_ENROLLMENT_SHA256 }, deviceCode)
+          : await pollDeviceToken(provision, deviceCode);
       if (!result.ok) return c.json({ error: result.error }, 400);
       const { ok: _ok, ...token } = result;
       const url = `${withoutTrailingSlashes(config.PUBLIC_URL)}/org/${token.org.id}/settings/devices/${token.machineId}`;

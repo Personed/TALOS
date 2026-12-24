@@ -229,9 +229,15 @@ describe("a number of Meta's Cloud API", () => {
     expect(chats).toMatchObject([{ name: "Ana", unread: 1, awaitingReply: true }]);
     const sent = await f.api(`${base}/messages`, { json: { chatId: chats[0]?.id, text: "oi, Ana" } });
     expect(sent.status).toBe(201);
+    const sentBody = (await sent.json()) as { chatId: string; messageId?: string };
+    expect(sentBody.chatId).toBe(chats[0]?.id ?? "");
+    expect(typeof sentBody.messageId).toBe("string");
+    expect(sentBody.messageId?.length).toBeGreaterThan(0);
     const call = meta.calls.at(-1);
     expect(call?.url).toBe("https://graph.facebook.com/v21.0/12345678/messages");
     expect(JSON.parse(String(call?.body))).toMatchObject({ to: PHONE, text: { body: "oi, Ana" } });
+    const afterSend = await f.read<{ messages: Message[] }>(`${base}/chats/${chats[0]?.id}/messages`);
+    expect(afterSend.messages.some((m) => m.id === sentBody.messageId && m.body === "oi, Ana")).toBe(true);
     // A file it sent opens again, by the id Meta gave it.
     const form = new FormData();
     form.set("file", new File(["nota"], "nota.pdf", { type: "application/pdf" }));

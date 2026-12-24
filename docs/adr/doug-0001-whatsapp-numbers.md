@@ -100,3 +100,21 @@ The three tables are made at boot by the list of this instance's own statements 
 ## Addendum 2026-12-10: native gateway
 
 This decision is superseded in implementation by ADR 9007. Evolution Go is no longer the runtime dependency or image. TALOS now carries the narrow gateway it needs in `gateway/whatsmeow`, keeping whatsmeow session state in `/app/data/whatsapp.db` and exposing instance/session routes directly. The security model in this ADR still holds: the gateway stays a separate network service, browser clients never see its keys, webhook addresses carry a per-number secret, and conversations live only in TALOS's database.
+
+## Addendum 2026-12-24 — Connecting the first number and sending text
+
+The web page hosts one connection dialog above both the empty state and the list of numbers.
+Creating the first number keeps its QR code or Meta setup details in the same dialog.
+
+In an existing conversation the web and mobile clients immediately show a pending copy of a text
+and release the composer. Each number and chat in a workspace has an independent in-memory queue.
+An attachment stays on the upload path. Starting a conversation by phone still waits for the server.
+
+The server returns the stored message ID even when the gateway webhook arrived first. The client
+uses that ID to replace a pending copy and preserve the latest receipt. Identical text can be sent
+twice on purpose. A network failure leaves a local copy, while a refusal stored by the server uses
+the existing retry endpoint. Retrying is a manual decision because a lost reply can follow a delivery.
+
+Changing conversations retains the queue. Signing out or changing users discards its unsent messages
+and local failures. A late response cannot repopulate the next session. Messages already handed to the
+gateway may still be delivered. Nothing in this queue survives a page reload or an app restart.

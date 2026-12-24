@@ -194,3 +194,14 @@ A person who asked for a skill in a turn that had read the web, mail or a connec
 - **Unchanged:** a run with no person behind it still makes no skill; the copy guard, credential check, permission judge and the per-run and per-day limits apply first. A turn the person's own words vouch for still makes it on at once.
 
 Code: `packages/engine/src/skill-tools.ts` (`create_skill`), `context/learned-skills.ts` (`createSkillAsAgent`), `setup-tools.ts` (`postSettingsCard`); tests `packages/engine/test/skill-create.test.ts`, `skill-rules.test.ts`.
+
+## Addendum 2026-12-24 — Finding older instructions for a run
+
+A short request can name an older case. Choose at most 30 active rules after checking the workspace, agent, author,
+personal scope and channel. Keep the latest 20 and rank the remaining slots by exact case references and relevant
+words, giving a common term less weight. Return the selection in time order so a later correction comes last.
+Without a useful query the latest 30 apply. Outside app messages cannot select older rules by their text.
+
+SQLite ranks the visible portion of each rule locally. The fixed-point weights preserve fractional votes in the
+SQLite compatibility layer. The search adds no external index, model request or database migration. The offline
+evaluation in `packages/engine/eval/second-brain/corrections.ts` checks retrieval by reference and by client and topic.
