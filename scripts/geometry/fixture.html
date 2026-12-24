@@ -123,6 +123,9 @@
 <p class="good-iconmid--failinline" style="margin: 0; font: 15px/22px var(--font-sans)">Falhou <span class="ac-pixfail" style="width: 14px; height: 14px; --mark-size: 14px; --px: 4px; --px-gap: 1px"></span></p>
 <h3 class="bad-iconmid--after" style="display: flex; align-items: center; gap: 4px; margin: 0; font: 600 17px/24px var(--font-sans)">Uso por pessoa<button type="button" class="ac-hint" aria-label="Sobre"><svg class="ac-icon" viewBox="0 0 20 20" style="width: 14px; height: 14px"><circle cx="10" cy="10" r="7"/></svg></button></h3>
 <h3 class="good-iconmid--after" style="margin: 0; font: 600 17px/24px var(--font-sans)"><span class="ac-hintline"><span>Uso por pessoa</span><button type="button" class="ac-hint" aria-label="Sobre"><svg class="ac-icon" viewBox="0 0 20 20" style="width: 14px; height: 14px"><circle cx="10" cy="10" r="7"/></svg></button></span></h3>
+<!-- An inserted cap probe can reflow a narrow control. Force that movement here, independently of font kerning. -->
+<style>.probe-reflow:has(geo-probe) { translate: 0 24px; }</style>
+<div class="probe-reflow" style="display: flex; align-items: center; gap: 8px; font: 15px/22px var(--font-sans)"><span>Todos</span><svg class="good-iconmid--reflow" width="16" height="16" viewBox="0 0 16 16"><path d="m4 6 4 4 4-4" fill="none" stroke="currentColor"/></svg></div>
 <span class="ac-avatar bad-iconmid--initials" style="font-family: var(--font-sans)"><span class="ac-avatar__initials" style="translate: 0 -1.5px">JS</span></span>
 <span class="ac-avatar good-iconmid--initials" style="font-family: var(--font-sans)"><span class="ac-avatar__initials">JS</span></span>
 <span class="ac-avatar ac-avatar--xs good-iconmid--small" style="font-family: var(--font-sans)"><span class="ac-avatar__initials">J</span></span>
