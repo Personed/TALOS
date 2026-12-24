@@ -1,4 +1,4 @@
-import { useWhatsAppChats, type WhatsAppMessage, whatsappPhotoUrl } from "@talos/client";
+import { isLocalWhatsAppMessage, useWhatsAppChats, type WhatsAppMessage, whatsappPhotoUrl } from "@talos/client";
 import { useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, Text as RNText, ScrollView, StyleSheet, View } from "react-native";
 import { GROUPED_ROW, Sheet } from "@/ui";
@@ -73,24 +73,28 @@ export function MessageMenu({
           <RNText numberOfLines={2} style={[styles.preview, { color: wa.sub }]}>
             {quoteText(m, w)}
           </RNText>
-          <View style={[styles.reactions, { backgroundColor: wa.field }]}>
-            {QUICK_REACTIONS.map((emoji) => (
-              <Pressable
-                key={emoji}
-                onPress={() => onReact(m, mine === emoji ? "" : emoji)}
-                accessibilityRole="button"
-                accessibilityLabel={mine === emoji ? `${w.menu.react(emoji)}. ${w.menu.takeBack}` : w.menu.react(emoji)}
-                accessibilityState={{ selected: mine === emoji }}
-                style={({ pressed }) => [
-                  styles.emoji,
-                  mine === emoji ? { backgroundColor: wa.chosen } : null,
-                  pressed ? styles.pressed : null,
-                ]}
-              >
-                <RNText style={styles.emojiText}>{emoji}</RNText>
-              </Pressable>
-            ))}
-          </View>
+          {!isLocalWhatsAppMessage(m) ? (
+            <View style={[styles.reactions, { backgroundColor: wa.field }]}>
+              {QUICK_REACTIONS.map((emoji) => (
+                <Pressable
+                  key={emoji}
+                  onPress={() => onReact(m, mine === emoji ? "" : emoji)}
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    mine === emoji ? `${w.menu.react(emoji)}. ${w.menu.takeBack}` : w.menu.react(emoji)
+                  }
+                  accessibilityState={{ selected: mine === emoji }}
+                  style={({ pressed }) => [
+                    styles.emoji,
+                    mine === emoji ? { backgroundColor: wa.chosen } : null,
+                    pressed ? styles.pressed : null,
+                  ]}
+                >
+                  <RNText style={styles.emojiText}>{emoji}</RNText>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
           {actions.map((action) => (
             <Pressable
               key={action}

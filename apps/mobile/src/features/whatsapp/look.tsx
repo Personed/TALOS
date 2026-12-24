@@ -223,6 +223,7 @@ const GLYPHS = {
     "M4.5 17v-4a7.5 7.5 0 0 1 15 0v4M4.5 14.5h2a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1zM19.5 14.5h-2a1 1 0 0 0-1 1v3a1 1 0 0 0 1 1h1a1 1 0 0 0 1-1z",
   expand: "M14 4.5h5.5V10M10 19.5H4.5V14M19.5 4.5 13.5 10.5M4.5 19.5l6-6",
   check: "m5 12.5 4.5 4.5L19 7.5",
+  clock: "M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0M12 8v4l2.5 1.8",
   failed: "M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0M12 8v4.5M12 15.5h.01",
 } as const;
 
@@ -256,7 +257,7 @@ export function WaGlyph({
   );
 }
 
-/** The ticks, as WhatsApp's: one (sent), two (delivered), two in the brand's lime (read); a "!" for one that didn't go. */
+/** The ticks, as WhatsApp's: clock (sending), one (sent), two (delivered), two in the brand's lime (read); a "!" for one that didn't go. */
 export function WaTicks({
   status,
   color,
@@ -270,6 +271,7 @@ export function WaTicks({
 }) {
   if (status === "received") return null;
   if (status === "failed") return <WaGlyph name="failed" size={14} color={failed} weight={2} />;
+  if (status === "sending") return <WaGlyph name="clock" size={14} color={color} weight={1.8} />;
   const two = status !== "sent";
   return (
     <Svg width={17} height={11} viewBox="0 0 18 12">

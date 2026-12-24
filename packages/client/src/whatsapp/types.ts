@@ -245,7 +245,7 @@ export interface WhatsAppChat {
 
 export type WhatsAppChatAgent = "on" | "quiet" | "off" | "person";
 
-export type WhatsAppMessageStatus = "received" | "sent" | "delivered" | "read" | "failed";
+export type WhatsAppMessageStatus = "sending" | "received" | "sent" | "delivered" | "read" | "failed";
 
 export interface WhatsAppMessage {
   id: string;
@@ -282,6 +282,10 @@ export interface WhatsAppMessage {
   size?: { width: number; height: number } | null;
   /** A picture for it loads from `whatsappThumbUrl` (a video's first frame). Absent on older servers. */
   thumb?: boolean;
+  /** Client-only optimistic state for messages sent from this device before server confirmation. */
+  local?: "pending" | "failed";
+  /** Client-only correlation id kept across local → server handoff for a stable React key. */
+  clientId?: string;
 }
 
 export interface WhatsAppQuote {
@@ -396,6 +400,20 @@ export interface WhatsAppSendInput {
   replyToId?: string | null;
   /** With `chatId`: keep a text that doesn't leave in the conversation as `failed` instead of returning 502. */
   keepFailed?: boolean;
+}
+
+/** Input to `useSendWhatsApp`: wire fields plus an optional client-only quote preview for the optimistic bubble. */
+export interface WhatsAppSendVariables extends WhatsAppSendInput {
+  /** Client-only preview of the quoted message (never sent over the wire). */
+  quote?: WhatsAppQuote | null;
+}
+
+/** Server response from `POST …/whatsapp/accounts/{accountId}/messages`. */
+export interface WhatsAppSendResult {
+  chatId: string;
+  failed?: boolean;
+  messageId?: string;
+  error?: string;
 }
 
 /** A conversation's side panel: internal details, its portal client's work, its Kanban card and media counts. */

@@ -1,9 +1,29 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useRef } from "react";
+import {
+  type InfiniteData,
+  mutationOptions,
+  type QueryClient,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import { useCallback, useRef, useSyncExternalStore } from "react";
 import type { ApiClient } from "../api/client";
 import { useApi } from "../api/context";
 import type { UploadOptions } from "../api/http";
 import { keys } from "../api/keys";
+import {
+  applyLocalChatPreviews,
+  clearServerWhatsAppEntry,
+  dismissLocalWhatsAppSend,
+  enqueueWhatsAppChatSend,
+  getWhatsAppLaneVersion,
+  markWhatsAppFetchStart,
+  mergeWhatsAppMessagesData,
+  reconcileWhatsAppPage0,
+  retryLocalWhatsAppSend,
+  subscribeWhatsAppLane,
+} from "./send-store";
 import type {
   WhatsAppAccountPatch,
   WhatsAppBrainInput,
@@ -14,7 +34,9 @@ import type {
   WhatsAppFileInput,
   WhatsAppGroupConfigInput,
   WhatsAppMediaTab,
-  WhatsAppSendInput,
+  WhatsAppMessagePage,
+  WhatsAppSendResult,
+  WhatsAppSendVariables,
 } from "./types";
 
 /*
@@ -62,28 +84,57 @@ export function useWhatsAppChats(
   options?: { q?: string; filter?: WhatsAppChatFilter },
 ) {
   const api = useApi();
+  const qc = useQueryClient();
+  const acc = accountId ?? "";
   const q = options?.q?.trim() || undefined;
   const filter = options?.filter && options.filter !== "all" ? options.filter : undefined;
   const queryOptions = q || filter ? { ...(q ? { q } : {}), ...(filter ? { filter } : {}) } : undefined;
   return useInfiniteQuery({
-    queryKey: keys.whatsappChats(orgId, accountId ?? "", queryOptions),
-    queryFn: ({ pageParam }) => whatsappOf(api).chats(orgId, accountId ?? "", pageParam, queryOptions),
+    queryKey: keys.whatsappChats(orgId, acc, queryOptions),
+    queryFn: async ({ pageParam }) => {
+      const page = await whatsappOf(api).chats(orgId, acc, pageParam, queryOptions);
+      return applyLocalChatPreviews(qc, orgId, acc, page);
+    },
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.next ?? undefined,
     enabled: Boolean(orgId) && Boolean(accountId) && Boolean(api.whatsapp),
   });
 }
 
-/** A conversation's messages, the latest first, a page at a time. */
+/** A conversation's messages, the latest first, a page at a time. Merges active optimistic/local messages into page 0. */
 export function useWhatsAppMessages(
   orgId: string,
   accountId: string | null | undefined,
   chatId: string | null | undefined,
 ) {
   const api = useApi();
+  const qc = useQueryClient();
+  const acc = accountId ?? "";
+  const chat = chatId ?? "";
+  const subscribe = useCallback(
+    (listener: () => void) => subscribeWhatsAppLane(qc, orgId, acc, chat, listener),
+    [qc, orgId, acc, chat],
+  );
+  const getSnapshot = useCallback(() => getWhatsAppLaneVersion(qc, orgId, acc, chat), [qc, orgId, acc, chat]);
+  const version = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  const select = useCallback(
+    (data: InfiniteData<WhatsAppMessagePage, string | undefined>) => {
+      void version;
+      return mergeWhatsAppMessagesData(qc, orgId, acc, chat, data);
+    },
+    [qc, orgId, acc, chat, version],
+  );
   return useInfiniteQuery({
-    queryKey: keys.whatsappMessages(orgId, accountId ?? "", chatId ?? ""),
-    queryFn: ({ pageParam }) => whatsappOf(api).messages(orgId, accountId ?? "", chatId ?? "", pageParam),
+    queryKey: keys.whatsappMessages(orgId, acc, chat),
+    queryFn: async ({ pageParam, signal }) => {
+      const fetchStart = !pageParam ? markWhatsAppFetchStart(qc, orgId, acc, chat) : 0;
+      const page = await whatsappOf(api).messages(orgId, acc, chat, pageParam);
+      if (!pageParam) {
+        return reconcileWhatsAppPage0(qc, orgId, acc, chat, page, fetchStart, signal?.aborted ?? false);
+      }
+      return page;
+    },
+    select,
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.next ?? undefined,
     enabled: Boolean(orgId) && Boolean(accountId) && Boolean(chatId) && Boolean(api.whatsapp),
@@ -141,14 +192,102 @@ export function useRemoveWhatsApp(orgId: string) {
   });
 }
 
-export function useSendWhatsApp(orgId: string, accountId: string) {
-  const api = useApi();
-  const refresh = useWhatsAppRefresh(orgId);
-  return useMutation({
-    mutationFn: (input: WhatsAppSendInput) => whatsappOf(api).send(orgId, accountId, input),
+/** Maps each `useSendWhatsApp` mutation execution's context from synchronous `onMutate` to `mutationFn`. */
+const pendingWhatsAppSends = new WeakMap<object, Promise<WhatsAppSendResult>>();
+
+/** Options for `useSendWhatsApp` / `sendWhatsAppMutation`. */
+export interface SendWhatsAppOptions {
+  /** Formats an HTTP/network error into user-facing text for a local-failed bubble. */
+  formatError?: (error: unknown) => string;
+}
+
+/** `useSendWhatsApp`'s mutation, usable outside React (tests) with `MutationObserver`. */
+export function sendWhatsAppMutation(
+  api: ApiClient,
+  qc: QueryClient,
+  orgId: string,
+  accountId: string,
+  options?: SendWhatsAppOptions,
+) {
+  return mutationOptions({
     meta: { silent: true },
-    onSuccess: () => void refresh(),
+    networkMode: "always",
+    // A lost response may still mean delivery. Only a person can decide to send again.
+    retry: false,
+    onMutate: (input: WhatsAppSendVariables, ctx) => {
+      if (!input.chatId) return undefined;
+      const promise = enqueueWhatsAppChatSend(
+        qc,
+        api,
+        orgId,
+        accountId,
+        input as WhatsAppSendVariables & { chatId: string },
+        options,
+      );
+      // Avoid unhandledRejection before `mutationFn` attaches to `promise`.
+      promise.catch(() => {});
+      pendingWhatsAppSends.set(ctx, promise);
+      return { chatId: input.chatId };
+    },
+    mutationFn: async (input: WhatsAppSendVariables, ctx): Promise<WhatsAppSendResult> => {
+      const queued = pendingWhatsAppSends.get(ctx);
+      if (queued) {
+        pendingWhatsAppSends.delete(ctx);
+        return queued;
+      }
+      if (input.chatId) {
+        return enqueueWhatsAppChatSend(
+          qc,
+          api,
+          orgId,
+          accountId,
+          input as WhatsAppSendVariables & { chatId: string },
+          options,
+        );
+      }
+      // Starting a conversation by phone (`NewChatDialog` / `WhatsAppNewChatScreen`): unchanged non-optimistic path.
+      const { quote: _quote, ...wire } = input;
+      const res = await whatsappOf(api).send(orgId, accountId, wire);
+      void qc.invalidateQueries({ queryKey: keys.whatsapp(orgId) });
+      return res;
+    },
   });
+}
+
+export function useSendWhatsApp(orgId: string, accountId: string, options?: SendWhatsAppOptions) {
+  const api = useApi();
+  const qc = useQueryClient();
+  const formatRef = useRef(options?.formatError);
+  formatRef.current = options?.formatError;
+  return useMutation(
+    sendWhatsAppMutation(api, qc, orgId, accountId, {
+      formatError: (error) => formatRef.current?.(error) ?? (error instanceof Error ? error.message : String(error)),
+    }),
+  );
+}
+
+/** Retries a local-failed WhatsApp message (`local: "failed"`, no server DB row) through the per-chat FIFO queue. */
+export function useRetryLocalWhatsAppMessage(orgId: string, accountId: string, options?: SendWhatsAppOptions) {
+  const api = useApi();
+  const qc = useQueryClient();
+  const formatRef = useRef(options?.formatError);
+  formatRef.current = options?.formatError;
+  return useCallback(
+    (chatId: string, localId: string) =>
+      retryLocalWhatsAppSend(qc, api, orgId, accountId, chatId, localId, {
+        formatError: (error) => formatRef.current?.(error) ?? (error instanceof Error ? error.message : String(error)),
+      }),
+    [api, qc, orgId, accountId],
+  );
+}
+
+/** Dismisses a local-failed WhatsApp message (`local: "failed"`, no server DB row) from the conversation. */
+export function useDismissLocalWhatsAppMessage(orgId: string, accountId: string) {
+  const qc = useQueryClient();
+  return useCallback(
+    (chatId: string, localId: string) => dismissLocalWhatsAppSend(qc, orgId, accountId, chatId, localId),
+    [qc, orgId, accountId],
+  );
 }
 
 /** The person opened the conversation: nothing in it is unread, and the other side sees it read. */
@@ -623,11 +762,15 @@ export function useSendWhatsAppVoiceText(orgId: string, accountId: string) {
 /** Retries sending a previously failed text message. */
 export function useRetryWhatsAppMessage(orgId: string, accountId: string) {
   const api = useApi();
+  const qc = useQueryClient();
   const refresh = useWhatsAppRefresh(orgId);
   return useMutation({
     mutationFn: (messageId: string) => whatsappMethod(api, "retryMessage")(orgId, accountId, messageId),
     meta: { silent: true },
-    onSuccess: () => void refresh(),
+    onSuccess: (res) => {
+      clearServerWhatsAppEntry(qc, orgId, accountId, res.chatId, res.id);
+      void refresh();
+    },
   });
 }
 
