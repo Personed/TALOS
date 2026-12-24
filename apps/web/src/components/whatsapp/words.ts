@@ -70,7 +70,7 @@ const en = {
     disconnected: "Reconnecting",
     logged_out: "Disconnected on the phone",
   },
-  tick: { sent: "Sent", delivered: "Delivered", read: "Read", received: "", failed: "Failed" },
+  tick: { sending: "Sending", sent: "Sent", delivered: "Delivered", read: "Read", received: "", failed: "Failed" },
   shared: {
     barTitle: (org?: string | null) => (org ? `TALOS number shared from ${org}` : "Shared TALOS number"),
     unshare: "Unlink",
@@ -215,6 +215,7 @@ const en = {
     failed: "Not sent",
     retry: "Try again",
     retrying: "Sending…",
+    dismiss: "Remove",
     autoBadge: "Auto",
     aiBadge: "AI",
     phoneBadge: "Phone",
@@ -469,7 +470,14 @@ const ptBR: typeof en = {
     disconnected: "Reconectando",
     logged_out: "Desconectado no celular",
   },
-  tick: { sent: "Enviada", delivered: "Entregue", read: "Lida", received: "", failed: "Não enviada" },
+  tick: {
+    sending: "Enviando",
+    sent: "Enviada",
+    delivered: "Entregue",
+    read: "Lida",
+    received: "",
+    failed: "Não enviada",
+  },
   shared: {
     barTitle: (org?: string | null) =>
       org ? `Número do TALOS compartilhado de ${org}` : "Número do TALOS compartilhado",
@@ -615,6 +623,7 @@ const ptBR: typeof en = {
     failed: "Não enviada",
     retry: "Tentar novamente",
     retrying: "Enviando…",
+    dismiss: "Remover",
     autoBadge: "Automática",
     aiBadge: "IA",
     phoneBadge: "Celular",

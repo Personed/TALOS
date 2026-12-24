@@ -1,4 +1,4 @@
-import type { WhatsAppMessage, WhatsAppQuote } from "@talos/client";
+import { isLocalWhatsAppMessage, type WhatsAppMessage, type WhatsAppQuote } from "@talos/client";
 import { mediaKindOf } from "@talos/client/lib/whatsapp-media-kind";
 import { whatsappSender } from "@talos/client/lib/whatsapp-runs";
 import type { WhatsAppWords } from "./words";
@@ -257,6 +257,8 @@ export type MessageAction = "reply" | "copy" | "forward" | "delete";
 
 export function actionsOf(m: WhatsAppMessage, now = Date.now(), options?: { allowDelete?: boolean }): MessageAction[] {
   if (m.kind === "deleted") return [];
+  // Unsent/local bubbles have no server UUID yet: only copying their words is safe.
+  if (isLocalWhatsAppMessage(m)) return m.body ? ["copy"] : [];
   const actions: MessageAction[] = ["reply"];
   if (m.body) actions.push("copy");
   if (m.body || m.file) actions.push("forward");
