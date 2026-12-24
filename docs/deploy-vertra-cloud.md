@@ -23,7 +23,13 @@ atendendo ao Compose. Para testar as imagens em um host Docker, na raiz do proje
 ```sh
 docker build -f deploy/vertra/Dockerfile.server -t talos-server .
 docker build -f deploy/vertra/Dockerfile.computer -t talos-computer .
+sh scripts/test-vertra-computer.sh talos-computer
 ```
+
+O teste usa uma aplicação temporária com 512 MiB, disco vazio e rede desligada.
+Ele confere o usuário sem privilégios, a versão do runner, a recusa de cadastro
+por HTTP e a leitura de um vídeo de dois segundos pelo `ffprobe`. O GitHub
+executa esse teste em PRs que alteram a imagem do computador ou o runner.
 
 Para atualizar, use uma revisão testada e dois checkouts separados. Em cada branch
 de publicação, traga a revisão, copie o Dockerfile correspondente para a raiz e
