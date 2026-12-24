@@ -46,7 +46,7 @@ import {
 import { holdWidgetForAi, widgetFailureCode } from "../src/dashboards/refresh-ledger";
 import { monthStartUtc } from "../src/usage";
 import { fakeGithubMcp } from "./fake-mcp";
-import { addMember, type Fixture, setup } from "./fixtures";
+import { addMember, type Fixture, orderLookups, setup } from "./fixtures";
 import {
   agentRunRow,
   channelRoutine,
@@ -73,7 +73,7 @@ function lazyDashboardTools() {
 /** A fixture whose agent answers widget runs with `widgetReply` (and any other run with "Ok."). */
 async function setupWidgets(
   widgetReply: (req: ModelRequest, call: number) => FakeReply | Error,
-  options: { budgetNanoUsd?: number; contextTools?: boolean; toolSources?: ToolSource[] } = {},
+  options: { budgetNanoUsd?: number; toolSources?: ToolSource[] } = {},
 ) {
   const tools = lazyDashboardTools();
   let calls = 0;
@@ -840,7 +840,7 @@ describe("a refresh that waits (ADR 0135 §6)", () => {
         if (call < 8) return { chunks: [], toolUses: [{ name: "search_context", input: { query: `vendas ${call}` } }] };
         return { chunks: [], toolUses: [build] };
       },
-      { budgetNanoUsd: BUDGET, contextTools: true },
+      { budgetNanoUsd: BUDGET, toolSources: [orderLookups] },
     );
 
   test("paused near its budget's limit, Update now lets it go on now, and it updates", async () => {
