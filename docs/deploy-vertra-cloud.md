@@ -1,4 +1,98 @@
-# Deploy enxuto do TALOS: SQLite + gateway whatsmeow
+# TALOS na Vertra Cloud
+
+## Imagens Docker com computadores isolados
+
+No Pro 4, reserve 1.536 MB para o servidor e 512 MB para cada um dos cinco
+computadores. São 4.096 MB alocados em seis aplicações com dois tipos de imagem.
+O servidor recebe o acesso web. Cada computador tem disco próprio e inicia uma
+conexão de saída para o servidor. Todo o conjunto cabe na cota sem fornecer ao
+TALOS uma chave da Vertra ou acesso ao Docker do host.
+
+| Aplicação | Imagem | Dockerfile em produção | Porta | Estado persistente |
+| --- | --- | --- | --- | --- |
+| talos | talos-server | `deploy/vertra/Dockerfile.server` | 3000, web | `/app/data` |
+| talos-pc-01 a talos-pc-05 | talos-computer | `deploy/vertra/Dockerfile.computer` | publicação web desligada | `/app/runner`, `/app/home`, `/app/workspace` |
+
+### Preparar as duas imagens
+
+No painel da Vertra, vincule as imagens ao GitHub. A Vertra lê o `Dockerfile` da
+raiz. As branches `deploy/vertra-server` e `deploy/vertra-computer` contêm o arquivo
+correspondente da tabela nessa posição. O `Dockerfile` da branch principal continua
+atendendo ao Compose. Para testar as imagens em um host Docker, na raiz do projeto:
+
+```sh
+docker build -f deploy/vertra/Dockerfile.server -t talos-server .
+docker build -f deploy/vertra/Dockerfile.computer -t talos-computer .
+```
+
+Para atualizar, use uma revisão testada e dois checkouts separados. Em cada branch
+de publicação, traga a revisão, copie o Dockerfile correspondente para a raiz e
+revise o diff antes de publicar. Um push nessas branches pode causar um novo build
+e reiniciar as aplicações vinculadas. Atualize o servidor primeiro e acompanhe
+`/api/health` antes de atualizar os computadores. A branch `deploy/vertra` e o
+template de runtime nativo descrito mais abaixo seguem outro fluxo.
+
+### Credenciais de instalação
+
+Gere os valores uma única vez em um terminal privado. Este exemplo cria arquivos
+com acesso restrito em uma pasta temporária fora do repositório. Substitua a URL
+pela origem HTTPS da sua aplicação, sem barra final. Guarde uma cópia protegida
+dos segredos e remova os arquivos locais após configurar as aplicações. Nunca
+envie os arquivos ao GitHub, ao contexto Docker ou aos logs.
+
+```sh
+export PUBLIC_URL=https://talos.seudominio.com
+python3 - <<'PY'
+import hashlib, os, pathlib, secrets, tempfile, time
+os.umask(0o077)
+folder = pathlib.Path(tempfile.mkdtemp(prefix="talos-vertra-"))
+origin = os.environ["PUBLIC_URL"].rstrip("/")
+deadline = int((time.time() + 180 * 86400) * 1000)
+digests = []
+for i in range(1, 6):
+    ticket = f"tdk1_{deadline}_{secrets.token_hex(32)}"
+    digests.append(hashlib.sha256(ticket.encode()).hexdigest())
+    (folder / f"pc-{i:02}.env").write_text(f"PUBLIC_URL={origin}\nDOCKER_ENROLL_CODE={ticket}\n")
+(folder / "server.env").write_text(
+    f"PUBLIC_URL={origin}\nTALOS_SECRET={secrets.token_hex(48)}\n"
+    f"WHATSAPP_GATEWAY_KEY={secrets.token_hex(32)}\n"
+    f"MACHINE_PROVISIONING=docker\nDOCKER_ENROLLMENT_SHA256={','.join(digests)}\n"
+)
+print(folder)
+PY
+```
+
+### Subir e verificar
+
+1. Crie o servidor com as variáveis de `server.env`. Configure `SOURCE_URL` com
+   o link para o código da revisão publicada, `DOUG_COMMIT` com o SHA e
+   `APP_VERSION` com uma versão identificável. Selecione São Paulo, ative a web
+   na porta 3000 e confira se o domínio final coincide com `PUBLIC_URL`.
+2. Verifique se `GET /api/health` retorna `status` e `database` iguais a `ok`.
+   O gateway do WhatsApp escuta em loopback na porta 18081. O cadastro é fechado.
+   Use o link privado de dono impresso no console de inicialização do servidor
+   para criar a primeira conta. Guarde o link em sigilo até concluir o cadastro.
+3. Crie cinco aplicações da imagem de computador, com reinício automático e
+   publicação web desligada. Cada uma recebe apenas o respectivo `pc-NN.env`.
+   A mensagem `Waiting for an unassigned TALOS agent` é esperada enquanto a vaga
+   está livre. Não use o mesmo código ou disco em dois computadores.
+4. Crie o espaço e configure o provedor de IA. O assistente criado com o espaço
+   ocupa uma vaga. Os demais agentes recebem as vagas livres em ordem de criação,
+   nos espaços criados e ainda administrados pelo dono da instalação. Confira a
+   atribuição nas configurações dos dispositivos. Com as vagas ocupadas, nenhum
+   computador extra será provisionado ou faturado.
+
+A primeira consulta ocorre após 20 segundos. O código só é consumido ao ser
+atribuído e vale por até 180 dias neste exemplo. Um computador já vinculado usa
+a configuração persistida após um reinício. O prazo afeta apenas vagas livres.
+Se o agente for removido, o disco fica reservado. Para substituir a vaga,
+retire o computador antigo, faça backup dos dados necessários, remova o hash
+antigo do servidor e adicione o de um código novo. Suba uma aplicação com disco
+limpo e esse novo código. Mantenha o segredo principal, a chave do gateway e os
+demais hashes. Faça snapshots separados do servidor e dos computadores antes de
+qualquer troca. Consulte a [decisão de arquitetura](adr/9015-vertra-docker-computers.md).
+
+## Outros modos de instalação
 
 Este guia cobre o compose de produção validado localmente e o deploy nativo na Vertra Cloud.
 
