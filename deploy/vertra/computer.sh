@@ -36,4 +36,4 @@ if [ ! -f "$state/.initialized" ]; then
   done
   touch "$state/.initialized"
 fi
-exec bun "$runner" start --home "$state"
+exec bun "$runner" start --home "$state" --image-clis /srv/image-clis.json

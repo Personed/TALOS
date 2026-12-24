@@ -128,7 +128,7 @@ import {
 } from "./egress-relay";
 import { EgressShare } from "./egress-share";
 import { NetworkChangingError, RUNNER_VERSION, RunnerError } from "./errors";
-import { cachedExecutors, EXECUTORS_TTL_MS, type ExecutorRun, withAccountModels } from "./executors";
+import { cachedExecutors, EXECUTORS_TTL_MS, type ExecutorRun, imageExecutors, withAccountModels } from "./executors";
 import { systemGitCache } from "./git";
 import type { HandlerContext, RequestObserver, RequestOutcome } from "./handlers";
 import { Holds } from "./holds";
@@ -423,6 +423,8 @@ export interface DaemonOptions {
   self?: { command: string[]; compiled: boolean };
   /** The environment an update reads (`autoUpdateRefusal`); tests pass their own. Default: this process's. */
   env?: Record<string, string | undefined>;
+  /** Verified inventory for an immutable computer. Start its coding CLIs only on demand (ADR 9015). */
+  imageClis?: string;
   /** Tests. */
   dial?: Dial;
   fetch?: FetchFn;
@@ -667,16 +669,17 @@ export class RunnerDaemon implements RequestObserver {
     const proc = currentProcess();
     this.self = opts.self ?? { command: selfCommand(proc), compiled: isCompiled(proc) };
     this.refreshPath = opts.refreshPath ?? (process.platform === "win32" ? () => adoptLoginPath() : undefined);
-    const exec =
-      opts.executors ??
-      cachedExecutors({
-        file: path.join(opts.home, "executors.json"),
-        ...(opts.executorRun ? { run: opts.executorRun } : {}),
-        onChange: () => this.executorsChanged(),
-        ...(process.platform === "win32"
-          ? { before: () => this.refreshPath?.(), gitMissing: () => gitBashPath() === null }
-          : {}),
-      });
+    const exec = opts.imageClis
+      ? imageExecutors(opts.imageClis)
+      : (opts.executors ??
+        cachedExecutors({
+          file: path.join(opts.home, "executors.json"),
+          ...(opts.executorRun ? { run: opts.executorRun } : {}),
+          onChange: () => this.executorsChanged(),
+          ...(process.platform === "win32"
+            ? { before: () => this.refreshPath?.(), gitMissing: () => gitBashPath() === null }
+            : {}),
+        }));
     // Grok Build's models as an account signed in here lists them: the computer's own `grok models` is signed out.
     this.executors = () => {
       const found = withAccountModels(exec() ?? {}, this.accounts?.agyModels() ?? []);
@@ -706,6 +709,7 @@ export class RunnerDaemon implements RequestObserver {
     const accountUsers = system ? (opts.accountUsers ?? new AccountUsers({ home: opts.home, log: opts.log })) : null;
     this.accountUsers = accountUsers;
     this.accounts = new AccountManager({
+      serialChecks: Boolean(opts.imageClis),
       root: lent?.root ?? path.join(opts.home, "accounts"),
       ...(lent ? { lending: { chown: lent.chown } } : {}),
       ...(lent?.grokRoot ? { grokRoot: lent.grokRoot } : {}),
@@ -929,9 +933,11 @@ export class RunnerDaemon implements RequestObserver {
     browsers.unref?.();
     this.timers.push(browsers);
     // A CLI installed while the runner stays up: with no app asking for the status, nothing else looks again.
-    const clis = setInterval(() => this.executors(), EXECUTORS_TTL_MS);
-    clis.unref?.();
-    this.timers.push(clis);
+    if (!this.opts.imageClis) {
+      const clis = setInterval(() => this.executors(), EXECUTORS_TTL_MS);
+      clis.unref?.();
+      this.timers.push(clis);
+    }
     const sample = () => {
       const s = this.session;
       this.traffic.add((s?.supervisor ?? s?.browser)?.takeTraffic() ?? { up: 0, down: 0 });
@@ -1740,6 +1746,7 @@ export class RunnerDaemon implements RequestObserver {
         });
     const context: HandlerContext = {
       workspaceReal,
+      onDemandClis: Boolean(this.opts.imageClis),
       ...(this.opts.platform ? { platform: this.opts.platform } : {}),
       appAsks: config.managedBy === "desktop",
       ...(config.managedBy === "desktop"
@@ -1895,21 +1902,25 @@ export class RunnerDaemon implements RequestObserver {
               ]);
               return clis + quiet + browsers;
             },
+            // Dedicated Docker computers have their own cgroup, not a systemd agents.slice (ADR 9015).
+            ...(this.opts.imageClis ? { cgroupDir: "/sys/fs/cgroup" } : {}),
             ...this.opts.memoryPressure,
           });
     pressure?.start();
     // `hello` lists the accounts it already knows; a fresh look (each runs its CLI) never delays connecting:
     // it lands in `hello` if it finishes first, else comes after as `accounts.changed`. Nothing reaches the
     // server between `hello` and `welcome`, so what changed in that gap goes out with `welcome`.
-    this.accounts.refresh(true).catch(() => undefined);
+    if (!this.opts.imageClis) this.accounts.refresh(true).catch(() => undefined);
     /** The accounts and usage the last `hello` carried (JSON). */
     let told: string | undefined;
     const connection = new RunnerConnection({
       url: connectUrl(config.server),
       token: config.token,
-      ...(pressure ? { admission: { memAvailable: () => pressure.effectiveMemAvailable() } } : {}),
+      ...(pressure
+        ? { admission: { memAvailable: () => pressure.effectiveMemAvailable(Boolean(this.opts.imageClis)) } }
+        : {}),
       info: () => {
-        const accounts = this.accounts.snapshot();
+        const accounts = this.accounts.snapshot(!this.opts.imageClis);
         const usage = this.ownUsage();
         told = JSON.stringify([accounts, usage]);
         const phones = this.phones?.list();
@@ -1979,7 +1990,7 @@ export class RunnerDaemon implements RequestObserver {
         this.permissionNeeds.start();
         this.syncLogo(config);
         this.executorsChanged();
-        const accounts = this.accounts.snapshot();
+        const accounts = this.accounts.snapshot(!this.opts.imageClis);
         const usage = this.ownUsage();
         if (accounts && JSON.stringify([accounts, usage]) !== told) {
           this.send({ type: "accounts.changed", accounts, ...usage });

@@ -140,7 +140,7 @@ Usage:
   talos-runner pair --server <url> --link <code> [--dir <workspace>] [--name <name>] [--no-exec]
       Connects with the code of a link made under Settings > Devices (what curl <server>/i/<code> | sh
       runs). The link's maker lets this computer join, or says no.
-  talos-runner start
+  talos-runner start [--image-clis <verified-inventory.json>]
       Connects and stays connected (reconnects on its own). On Linux it runs in a box where it can: no sudo,
       none of this computer's own files, no private network, the internet open (see: box).
   talos-runner service install|uninstall
@@ -246,6 +246,7 @@ const VALUE_FLAGS = new Set([
   "token-file",
   "state",
   "enroll-file",
+  "image-clis",
   "rotate",
   "link",
   "minutes",
@@ -510,7 +511,7 @@ async function pair(p: Parsed): Promise<number> {
   return 0;
 }
 
-async function start(): Promise<number> {
+async function start(p: Parsed): Promise<number> {
   const home = runnerHome();
   const config = readConfig(home);
   if (!config) {
@@ -547,7 +548,13 @@ async function start(): Promise<number> {
     console.error(lockedMessage(home, lock.holder));
     return serviceSafe(4);
   }
-  const daemon = new RunnerDaemon({ home, mode: "start", log, print: (line) => console.log(line) });
+  const daemon = new RunnerDaemon({
+    home,
+    mode: "start",
+    log,
+    print: (line) => console.log(line),
+    imageClis: flagString(p, "image-clis"),
+  });
   const stop = () => void daemon.stop();
   process.once("SIGINT", stop);
   process.once("SIGTERM", stop);
@@ -1718,7 +1725,7 @@ async function main(argv: string[]): Promise<number> {
     case "pair":
       return pair(p);
     case "start":
-      return start();
+      return start(p);
     case "app":
       return app();
     case "status":

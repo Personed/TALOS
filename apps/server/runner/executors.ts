@@ -5,6 +5,7 @@ import { delimiter, isAbsolute, join, win32 } from "node:path";
 import {
   CLI_ERROR_MAX,
   CLI_GIT_MISSING,
+  CLI_NAMES,
   type CursorModelInfo,
   OWN_SIGN_IN_SALT,
   parseExecutors,
@@ -886,6 +887,25 @@ function keptExecutors(file: string): Executors | null {
   return kept && typeof kept === "object" && !Array.isArray(kept)
     ? parseExecutors(kept as Record<string, unknown>)
     : null;
+}
+
+/**
+ * A dedicated image verifies every CLI at build time (ADR 9015). Only versions come from that image.
+ * No CLI polls, authentication state, paths or user-writable cache entries are needed on reconnect.
+ */
+export function imageExecutors(file: string): () => Executors {
+  const inventory = readSmallJson(file, 16 * 1024);
+  if (!inventory || typeof inventory !== "object" || Array.isArray(inventory)) {
+    throw new Error("Missing or invalid image CLI inventory");
+  }
+  const entries = parseExecutors(inventory as Record<string, unknown>);
+  const found: Executors = {};
+  for (const name of CLI_NAMES) {
+    const version = entries[name]?.version;
+    if (!version) throw new Error(`Missing ${name} in image CLI inventory`);
+    found[name] = { version };
+  }
+  return () => found;
 }
 
 export interface ExecutorsCache {

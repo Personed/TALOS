@@ -24,6 +24,7 @@ import {
 import { MIN_FREE_BYTES } from "../../runner/desktop-session";
 import { RunnerError } from "../../runner/errors";
 import {
+  IMAGE_CLI_MIN_FREE_BYTES,
   LOCKED_TURN_MIN_FREE_BYTES,
   MAX_IN_FLIGHT,
   PERSON_TURN_MIN_FREE_BYTES,
@@ -464,6 +465,46 @@ test("requests run concurrently up to the ceiling; beyond it the runner answers 
   await Promise.all([...started, view]);
   expect(sent.length).toBe(3);
   expect(runner.size).toBe(0);
+});
+
+test("a 512 MiB image admits one CLI, releases it after cancel and keeps a memory floor", async () => {
+  const ws = tempDir();
+  dirs.push(ws);
+  const sent: { id: string; ok: boolean; error?: { code: string } }[] = [];
+  let free: number | null = 400 * 1024 ** 2;
+  const started: string[] = [];
+  const runner = new RequestRunner(
+    { workspaceReal: ws, exec: true, token: "agm_x", onDemandClis: true },
+    (frame) => sent.push(frame as unknown as (typeof sent)[number]),
+    () => {},
+    async (_ctx, req, scope) => {
+      started.push(req.op);
+      if (req.op === "brain.turn")
+        await new Promise<void>((resolve) => scope.signal.addEventListener("abort", () => resolve()));
+      return {};
+    },
+    { memAvailable: () => free },
+  );
+  const start = (id: string, op = "brain.turn") =>
+    runner.start(id, { op, runId: id, personWaiting: true } as MachineRequest);
+  const first = start("first");
+  expect(runner.size).toBe(1);
+  free = 8 * 1024 ** 3;
+  await start("over");
+  await start("route", "brain.route");
+  expect(started).toEqual(["brain.turn"]);
+  runner.cancel("first");
+  await first;
+  free = IMAGE_CLI_MIN_FREE_BYTES - 1;
+  await start("low");
+  expect(sent.filter((f) => f.error?.code === "no_slot").map((f) => f.id)).toEqual(["over", "route", "low"]);
+  free = IMAGE_CLI_MIN_FREE_BYTES;
+  await start("again", "brain.route");
+  free = null;
+  await start("unknown", "brain.route");
+  expect(started).toEqual(["brain.turn", "brain.route", "brain.route"]);
+  expect(runner.size).toBe(0);
+  runner.close();
 });
 
 test("a locked-down turn goes past the room check down to its own floor, and a little past the count where memory isn't known", async () => {

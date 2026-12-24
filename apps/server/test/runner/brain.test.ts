@@ -1661,6 +1661,37 @@ test.if(posix)("interruptOnCancel: a cancel interrupts the turn and the same pro
   expect(spawns()).toHaveLength(2);
 });
 
+test.if(posix)("an on-demand Claude turn never prewarms or stays resident, even when asked to", async () => {
+  const { m, ws, spawns } = setup();
+  const ctx = { workspaceReal: ws, exec: true, token: "agm_x", brains: m, onDemandClis: true };
+  const scope = { signal: new AbortController().signal, output: () => {} };
+  const prewarm = () => handleRequest(ctx, { op: "brain.prewarm", agent: AGENT, session: SESSION(1) }, scope);
+  expect(await prewarm()).toEqual({ status: "unknown" });
+  expect(spawns()).toHaveLength(0);
+  for (const n of [1, 2]) {
+    const reply = await handleRequest(
+      ctx,
+      {
+        op: "brain.turn",
+        agent: AGENT,
+        runId: RUN(n),
+        kind: "claude_code",
+        keepAlive: true,
+        session: { id: SESSION(1), resume: n > 1 },
+        cwd: "",
+        system: "s",
+        prompt: "hello",
+        mcp: { token: "t" },
+      },
+      scope,
+    );
+    expect(reply).toMatchObject({ final: { type: "done" } });
+    expect(m.size).toBe(0);
+    expect(await prewarm()).toEqual({ status: "unknown" });
+    expect(spawns()).toHaveLength(n);
+  }
+});
+
 test.if(posix)(
   "handler: brain.turn streams brain.event frames, then brain.done, and answers the final event",
   async () => {

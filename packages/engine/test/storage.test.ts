@@ -6,6 +6,7 @@ import { join } from "node:path";
 import {
   type BlobStore,
   createDiskBlobStore,
+  createFakeS3,
   createPostgresBlobStore,
   createS3BlobStore,
   StorageError,
@@ -157,6 +158,48 @@ describe("S3 client against the fake server", () => {
 });
 
 describe("org storage", () => {
+  test("a private Vertra folder accepts the probe, a Drive version and its signed download", async () => {
+    f = await setup();
+    const input = bucket({
+      endpoint: "https://s3.vertracloud.dev",
+      region: "auto",
+      bucket: "private",
+      prefix: "talos/team/",
+    });
+    const fake = createFakeS3({
+      host: "s3.vertracloud.dev",
+      region: "auto",
+      accessKeyId: "AKIATEST",
+      secretAccessKey: SECRET,
+      buckets: ["private"],
+    });
+    const storage = {
+      ...f.storage,
+      resolveHost: async () => ["93.184.216.34"],
+      fetch: async (url: string, init: RequestInit) => {
+        const { pathname, searchParams } = new URL(url);
+        if (searchParams.has("list-type")) {
+          if (!searchParams.get("prefix")?.startsWith("talos/team/")) return new Response(null, { status: 403 });
+        } else {
+          if (!pathname.startsWith("/private/talos/team/") || pathname.includes("/."))
+            return new Response(null, { status: 403 });
+          if (!/\.[a-z0-9]+$/i.test(pathname)) return new Response(null, { status: 400 });
+        }
+        return fake.fetch(url, init);
+      },
+    };
+    const check = await testStorage(storage, f.owner.id, f.org.id, input);
+    expect(check.steps.map((s) => s.ok)).toEqual([true, true, true, true]);
+    expect(fake.buckets.get("private")?.size).toBe(0);
+    await saveStorage(storage, f.owner.id, f.org.id, { kind: "s3", s3: input });
+    const deps = { ...f.artifactDeps, blobs: createBlobStoreResolver(storage) };
+    const file = await createArtifact(deps, person(f.owner.id), f.org.id, doc("Private"));
+    expect((await getArtifact(deps, person(f.owner.id), f.org.id, file.id)).content).toEqual(doc("Private").content);
+    const { url } = await artifactDownload(deps, f.owner.id, f.org.id, file.id);
+    expect(new URL(url).pathname).toStartWith("/private/talos/team/artifacts/");
+    expect((await storage.fetch(url, { method: "GET" })).status).toBe(200);
+  });
+
   test("a failing test blocks activation, with a clear reason per failure", async () => {
     f = await setup();
     const cases: [Partial<S3Input>, string][] = [
