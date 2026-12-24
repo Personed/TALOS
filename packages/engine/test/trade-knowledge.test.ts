@@ -130,7 +130,7 @@ describe("what the trades say", () => {
 });
 
 describe("in a session's folders and a run", () => {
-  test("a CLI session carries a trade only where its words name it", () => {
+  test("a CLI session carries a trade only where its standing words name it", () => {
     expect(defaultKnowledgeCliSkills(new Set()).map((s) => s.slug)).toEqual(["web-scraping", "local-scripts"]);
     expect(defaultKnowledgeCliSkills(new Set(), "Imobiliária em São Paulo").map((s) => s.slug)).toEqual([
       "web-scraping",

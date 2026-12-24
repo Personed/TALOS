@@ -818,6 +818,7 @@ const goalOfJudged = (g: RunGoal) => {
 const UNPOSTED = new Set([
   "stuck",
   "step_limit",
+  "research_budget",
   "widget",
   "quiet",
   "decision",

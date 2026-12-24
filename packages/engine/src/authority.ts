@@ -85,7 +85,7 @@ const noticeOf = (meta: Record<string, unknown>) =>
  * (`machineTask`) or asked for the folder (`machineAccess`) the line ends. Null when it names none.
  */
 function returnsTo(meta: Record<string, unknown>): string | null {
-  for (const link of [noticeOf(meta)?.refs, meta.machineTask, meta.machineAccess]) {
+  for (const link of [noticeOf(meta)?.refs, meta.machineTask, meta.machineAccess, meta.usageWait]) {
     const runId = (link as { runId?: unknown } | undefined)?.runId;
     if (typeof runId === "string" && UUID.test(runId)) return runId;
   }

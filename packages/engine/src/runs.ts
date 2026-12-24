@@ -157,6 +157,8 @@ export const COMPUTER_BUSY = "computer_busy" as const;
 export const STUCK_ERROR = "stuck" as const;
 /** A run's error when it stopped responding cleanly for more than 20 minutes and was failed by the stall sweep. */
 export const STALLED_ERROR = "stalled" as const;
+/** A run's error when the model hit `max_tokens` without producing any usable delivery. */
+export const MAX_TOKENS_ERROR = "max_tokens" as const;
 /** A run's error when its computer's disk is full (`saysDiskFull`): every turn there fails until someone frees space. */
 export const DISK_FULL = "disk_full" as const;
 
@@ -406,6 +408,7 @@ export function runErrorDetail(error: string | null | undefined): {
     return { errorCode: "run.guardrail_paused", ...(Object.keys(params).length > 0 ? { errorParams: params } : {}) };
   }
   if (error === STALLED_ERROR) return { errorCode: "run.stuck" };
+  if (error === MAX_TOKENS_ERROR) return { errorCode: "run.brain_interrupted", errorParams: { detail: error } };
   if (error === "timeout") return { errorCode: "run.computer_timeout", errorParams: { code: error } };
   const cli = CLI_FAILURE.exec(error);
   if (cli) {

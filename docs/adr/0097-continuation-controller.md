@@ -121,3 +121,22 @@ exempt by `mayPass`, `NO_REPLY`, background routine silence, compaction, plan mo
 handled by `ANSWER_NUDGE` in `decideTurnEnd`; instead, `executor.ts` performs a single automatic retry preferring an
 eligible backup with the original prompt, and fails immediately with `empty_reply` on a second consecutive empty turn.
 `ANSWER_NUDGE` stays scoped to turns that ran steps or emitted only `NO_REPLY` when directly addressed.
+
+## Addendum 2026-12-24 — Research limits and partial answers
+
+Model runs count research calls, including batches and calls through the directory. A bounded record of evidence
+tracks how much new information each step contributes. Repeated results, high volume or a shrinking context or turn
+allowance trigger a warning or a final synthesis phase. The default policy reserves up to four turns for delivery.
+During synthesis the executor declines further research. It still allows local file navigation, producing an
+artifact, saving memory and updating skills. Ordinary tool use does not add a research record to the transcript.
+
+If synthesis cannot finish, the run stops at a limit and automatic continuation stays off. A person can continue
+with a fresh allowance. The new run keeps the goal, requester, evidence and record of previous reads. Search targets
+and excerpts appear inside the same external data envelope as other tool results (ADR 0053). They remain data
+when the person asks to continue. This needs no new table or migration.
+
+When a model exhausts its output tokens without delivering an answer, an open question gets a failure with an
+explanation. An answer that contains usable text reaches the requester marked as partial. The generic completion
+message cannot settle an unanswered question. A routine that already reported its result keeps that report.
+
+Covered by `research-budget.test.ts` and `delegation-max-tokens.test.ts`.

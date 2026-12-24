@@ -399,6 +399,14 @@ test("its CLI killed at a tool of its own after a bridge call: nothing of the tu
   expect(said.map((m) => m.meta.bodyCode)).toEqual(["no_ai"]);
   expect(said[0]?.meta.noAi).toMatchObject({ reason: "plan_tools" });
   expect(said.some((m) => m.body.includes("Looking it up"))).toBe(false);
+  // Which tool it was stays in the run: the line says only that it left ours.
+  const steps = await fx.db
+    .select()
+    .from(schema.agentRunSteps)
+    .where(eq(schema.agentRunSteps.runId, run?.id ?? ""));
+  expect(steps.filter((s) => s.kind === "error").map((s) => s.data)).toContainEqual(
+    expect.objectContaining({ code: "tools_not_locked", message: "Codex used a tool of its own" }),
+  );
 });
 
 test("its locked turn is never told of a computer's own tools: it has only ours, and no computer", async () => {
