@@ -95,6 +95,15 @@ test("Linux sampler combines /proc/meminfo and agents.slice cgroup (saturated sl
   expect(recovered?.level).toBe("ok");
   expect(recovered?.availableBytes).toBeGreaterThan(2 * GIB);
 
+  // A small Docker image takes a fresh reading between turns, before the next five-second sample.
+  writeFileSync(path.join(cgroupDir, "memory.max"), String(512 * MIB));
+  writeFileSync(path.join(cgroupDir, "memory.stat"), "");
+  writeFileSync(path.join(cgroupDir, "memory.current"), String(400 * MIB));
+  expect(mon.effectiveMemAvailable(true)).toBe(112 * MIB);
+  writeFileSync(path.join(cgroupDir, "memory.current"), String(80 * MIB));
+  expect(mon.effectiveMemAvailable()).toBe(112 * MIB);
+  expect(mon.effectiveMemAvailable(true)).toBe(432 * MIB);
+
   // Missing cgroup files fall back cleanly to /proc/meminfo
   expect(parseLinuxMemory(meminfoText(8 * 1024, 600), null)?.availableBytes).toBe(600 * MIB);
 });

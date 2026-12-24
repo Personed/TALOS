@@ -2,13 +2,19 @@ import { afterEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { PassThrough } from "node:stream";
-import { COMPUTER_USE_STOPPED, MACHINE_PROTOCOL_VERSION, type ServerFrame } from "@talos/adapters/machine-protocol";
+import {
+  CLI_NAMES,
+  COMPUTER_USE_STOPPED,
+  MACHINE_PROTOCOL_VERSION,
+  type ServerFrame,
+} from "@talos/adapters/machine-protocol";
 import { CONTROL_PROTOCOL_VERSION, type ControlEvent, type ControlOut } from "@talos/adapters/runner-control";
 import { configPath, readStoredConfig, type StoredConfig, writeConfig } from "../../runner/config";
 import type { Dial, Socket, SocketHandlers } from "../../runner/connection";
 import { EXIT_LOCKED, type RunControlOptions, runControl } from "../../runner/control";
 import { DEFAULT_LIMITS, RunnerDaemon } from "../../runner/daemon";
 import { RUNNER_VERSION } from "../../runner/errors";
+import { imageExecutors } from "../../runner/executors";
 import { ORG_LOGO_MAX_BYTES, orgLogoPath } from "../../runner/org-logo";
 import type { FetchFn } from "../../runner/pairing";
 import { askStandby, standbyAcked } from "../../runner/standby";
@@ -370,6 +376,55 @@ test("a new install's hello leaves the CLIs out until the first look, then sends
   release();
   await waitFor(() => s.of("executors.changed").length === 1);
   expect(s.of("executors.changed")[0]).toEqual({ type: "executors.changed", executors: {} });
+});
+
+test("an image advertises all verified CLI versions without running a probe or trusting the disk cache", async () => {
+  const { home } = pairedHome();
+  const inventory = path.join(home, "image.json");
+  const versions = Object.fromEntries(CLI_NAMES.map((name) => [name, { version: "1.2.3" }]));
+  writeFileSync(
+    inventory,
+    JSON.stringify({ ...versions, codex: { version: "1.2.3", path: "/other", loggedIn: true } }),
+  );
+  writeFileSync(path.join(home, "executors.json"), JSON.stringify({ claude: { version: "old" } }));
+  let probes = 0;
+  const c = control(home, {
+    imageClis: inventory,
+    executorRun: () => {
+      probes++;
+      return { status: 1, stdout: "" };
+    },
+  });
+  const socket = await c.connect();
+  expect(socket.of("hello")[0]?.executors).toEqual(versions);
+  await c.data({ type: "status" });
+  expect(probes).toBe(0);
+  expect(socket.of("executors.changed")).toHaveLength(0);
+});
+
+test("an incomplete image inventory stops startup instead of probing every program", () => {
+  const { home } = pairedHome();
+  const inventory = path.join(home, "image.json");
+  expect(() => imageExecutors(inventory)).toThrow("inventory");
+  writeFileSync(inventory, JSON.stringify({ claude: { version: "1.0.0" } }));
+  expect(() => imageExecutors(inventory)).toThrow("codex");
+});
+
+test.if(process.platform !== "win32")("an image checks a saved account only when asked", async () => {
+  const { home } = pairedHome();
+  const inventory = path.join(home, "image.json");
+  writeFileSync(inventory, JSON.stringify(Object.fromEntries(CLI_NAMES.map((name) => [name, { version: "1.2.3" }]))));
+  const id = "0193ffff-0000-7000-8000-000000000003";
+  const dir = path.join(home, "accounts", "codex", id);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(path.join(dir, "signed-in"), "");
+  const c = control(home, {
+    imageClis: inventory,
+    accountCommands: { codex: [process.execPath, path.join(import.meta.dir, "fake-account-cli.mjs")] },
+  });
+  const socket = await c.connect();
+  expect(socket.of("hello")[0]?.accounts).toBeUndefined();
+  expect(await c.data({ type: "accounts.list" })).toMatchObject({ accounts: [{ id, loggedIn: true }] });
 });
 
 test("a service with no app still looks for the CLIs on a new install, and tells the server", async () => {

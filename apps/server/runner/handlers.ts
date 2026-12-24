@@ -82,6 +82,8 @@ export const MAX_IN_FLIGHT = 128;
 export const TURNS_WITHOUT_MEMORY = 8;
 /** What a coding CLI grows to once it runs (measured: about 0.6 GB). */
 export const TURN_BYTES = 0.6e9;
+/** One CLI at a time on a 512 MiB image. Leave a launch budget even when a browser or terminal is open (ADR 9015). */
+export const IMAGE_CLI_MIN_FREE_BYTES = 320 * 1024 ** 2;
 /**
  * A locked-down turn (`permissions.mode` `chat`, the team's right hand) has no folders, no browser and no tools of its
  * own, so it is at most one CLI: it needs room for that and a margin, not `MIN_FREE_BYTES`. A person asks it what
@@ -323,6 +325,8 @@ export interface HandlerContext {
   /** A system-mode worker: root's clone slots and shared cache (ADR 0116), so both are the computer's. */
   cloneSlot?: CloneSlots;
   cacheFill?: CacheFill;
+  /** An image with a fixed CLI inventory runs a brain for the current turn only (ADR 9015). */
+  onDemandClis?: boolean;
   /** Brain turns (protocol 8); without it the runner refuses `brain.turn`. */
   brains?: BrainManager;
   /** System mode: the turns of Claude sign-ins several agents share, which never reach a worker. */
@@ -763,6 +767,10 @@ async function routeRequest(ctx: HandlerContext, req: MachineRequest, scope: Req
   if ((req.op === "brain.turn" || req.op === "brain.prewarm") && ctx.restarting?.())
     throw new RunnerError("restarting", RESTARTING);
   ctx.computerUse?.check(req.op, req.agent ? String(req.agent.id) : undefined);
+  if (ctx.onDemandClis) {
+    if (req.op === "brain.prewarm") return { status: "unknown" } satisfies MachineReplies["brain.prewarm"];
+    if (req.op === "brain.turn") req = { ...req, keepAlive: false };
+  }
   if (req.op === "pause.set") {
     if (!ctx.setPause) throw new RunnerError("unsupported", "This runner can't be paused from the apps.");
     const by = requireString(req.by, "by");
@@ -2156,6 +2164,18 @@ export class RequestRunner {
       return Promise.resolve();
     }
     const controller = new AbortController();
+    // The shared desktop floor exceeds a dedicated computer's entire quota. A route also launches a CLI.
+    // Keep its one slot until the request settles, including cancellation and exceptions.
+    if (this.ctx.onDemandClis && (req.op === "brain.turn" || req.op === "brain.route")) {
+      if (!this.ctx.paused?.() && !this.ctx.restarting?.()) {
+        const free = this.memAvailable();
+        if (this.turns > 0 || (free !== null && free < IMAGE_CLI_MIN_FREE_BYTES)) {
+          this.full(id);
+          return Promise.resolve();
+        }
+      }
+      return this.run(id, req, controller);
+    }
     const locked = req.op === "brain.turn" && req.permissions?.mode === "chat";
     const person = req.op === "brain.turn" && req.personWaiting === true;
     // A paused or restarting computer says so (the handler refuses new work), never that it is full.
@@ -2195,7 +2215,7 @@ export class RequestRunner {
   }
 
   private run(id: string, req: MachineRequest, controller: AbortController): Promise<void> {
-    const turn = req.op === "brain.turn";
+    const turn = req.op === "brain.turn" || (this.ctx.onDemandClis && req.op === "brain.route");
     if (turn) this.turns++;
     this.inflight.set(id, controller);
     // A browser or desktop command is logged when it ends, with how long it took (`browser.act snapshot 812ms`) and

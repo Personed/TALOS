@@ -1528,6 +1528,8 @@ function runCli(command: string[], args: string[], env: NodeJS.ProcessEnv, timeo
 // ── The manager ──────────────────────────────────────────────────────────────
 
 export interface AccountManagerOptions {
+  /** On a small dedicated computer, check saved accounts one at a time when the user asks. */
+  serialChecks?: boolean;
   /** `<runner home>/accounts`. */
   root: string;
   /** Tests: the clock. */
@@ -2953,7 +2955,13 @@ export class AccountManager {
         found.push({ kind, id: e.name });
       }
     }
-    return Promise.all(found.slice(0, MAX_MACHINE_ACCOUNTS).map((a) => this.lookUp(a.kind, a.id)));
+    const accounts = found.slice(0, MAX_MACHINE_ACCOUNTS);
+    if (this.opts.serialChecks) {
+      const results: RunnerAccountInfo[] = [];
+      for (const a of accounts) results.push(await this.lookUp(a.kind, a.id));
+      return results;
+    }
+    return Promise.all(accounts.map((a) => this.lookUp(a.kind, a.id)));
   }
 
   /** Every account on this machine with its status and usage (cached for `ACCOUNTS_TTL_MS`). */
@@ -2985,9 +2993,9 @@ export class AccountManager {
     return run;
   }
 
-  /** For `hello`: the last known list (a stale one is looked again in the background); undefined before the first look. */
-  snapshot(): RunnerAccountInfo[] | undefined {
-    if (!this.cache || Date.now() - this.cache.at > (this.opts.listTtlMs ?? ACCOUNTS_TTL_MS)) {
+  /** On-demand computers reconnect with the last known list. An explicit list request can refresh it. */
+  snapshot(refresh = true): RunnerAccountInfo[] | undefined {
+    if (refresh && (!this.cache || Date.now() - this.cache.at > (this.opts.listTtlMs ?? ACCOUNTS_TTL_MS))) {
       this.refresh().catch(() => undefined);
     }
     return this.cache ? this.withUsage(this.cache.value) : undefined;

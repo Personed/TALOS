@@ -7,7 +7,9 @@ on:
       - ".dockerignore"
       - "deploy/vertra/Dockerfile.computer"
       - "deploy/vertra/computer.sh"
+      - "deploy/vertra/clis.sh"
       - "scripts/test-vertra-computer.sh"
+      - "scripts/test-vertra-idle.mjs"
       - "apps/server/runner/**"
       - "bun.lock"
 
@@ -34,5 +36,5 @@ jobs:
               mirrors = ["mirror.gcr.io"]
       - name: Build the standalone computer without publishing it
         run: docker buildx build --load --platform linux/amd64 -f deploy/vertra/Dockerfile.computer -t talos-vertra-computer:ci .
-      - name: Check the runner and media probe offline
+      - name: Check the runner, seven coding CLIs and media probe offline
         run: sh scripts/test-vertra-computer.sh talos-vertra-computer:ci
