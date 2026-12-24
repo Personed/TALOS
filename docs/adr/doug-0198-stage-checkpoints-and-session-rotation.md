@@ -113,3 +113,9 @@ rotation at clean stage boundaries, without treating the hallucination-cause hyp
 - **Not measured:** no live LLM evaluation, no real `ffprobe` benchmark on long video files, and no production A/B
   measurement of whether mid-run rotation reduces hallucinations or changes end-to-end latency/token cost in real video
   pipelines. The hallucination hypothesis remains to be tested in real workloads.
+
+### Continuing a stopped run in Talos
+
+Continuar carries the completed stages into the new run so the next handoff can refer to their files and facts.
+It leaves the old pending transition behind and resets the tool counter on those records. A repeated stage with the
+same files remains a duplicate. A new stage can reuse a file after new work.

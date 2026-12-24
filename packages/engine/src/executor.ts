@@ -493,6 +493,7 @@ import {
   takeBridgeResult,
   waitOf,
 } from "./run-tools";
+import { appendUserText } from "./run-transcript";
 import {
   type AgentRun,
   addRunStep,
@@ -10793,52 +10794,8 @@ export function withRetryChoice<A extends Pick<Agent, "model" | "brainAccountId"
   };
 }
 
-export function continuedTranscript(stopped: Transcript, line: string): Transcript {
-  const t: Transcript = {
-    system: stopped.system,
-    messages: structuredClone(stopped.messages),
-    postedUpTo: 0,
-    postedCount: 0,
-    ...(stopped.repo ? { repo: stopped.repo } : {}),
-    // The same tools and model: the thinking blocks it replays stay valid only with the same `tools`.
-    ...(stopped.toolGroups ? { toolGroups: stopped.toolGroups } : {}),
-    // The same layout too: the notes stay where the thinking it replays read them.
-    ...(stopped.notesAt !== undefined ? { notesAt: stopped.notesAt } : {}),
-    ...(stopped.passListed ? { passListed: true } : {}),
-    ...(stopped.autoModel ? { autoModel: stopped.autoModel } : {}),
-    // A retry's AI stays the run's if a person stops it and continues.
-    ...(stopped.retryWith ? { retryWith: stopped.retryWith } : {}),
-    ...(stopped.promptKey ? { promptKey: stopped.promptKey } : {}),
-    ...(stopped.standingKey ? { standingKey: stopped.standingKey } : {}),
-    // The person who wrote into the stopped run is still behind the work it goes on with (`authority.ts`).
-    ...(stopped.steeredBy ? { steeredBy: stopped.steeredBy } : {}),
-    ...(stopped.steeredRelayed ? { steeredRelayed: true } : {}),
-    // Pages that hid instructions, not yet said under a reply (ADR 0117, addendum).
-    ...(stopped.hiddenInstructions?.length ? { hiddenInstructions: stopped.hiddenInstructions } : {}),
-  };
-  const last = t.messages.at(-1);
-  const unanswered =
-    last?.role === "assistant" && typeof last.content !== "string"
-      ? last.content.flatMap((b) => (b.type === "tool_use" ? [b.id] : []))
-      : [];
-  if (unanswered.length > 0) {
-    t.messages.push({
-      role: "user",
-      content: unanswered.map((toolUseId) => ({
-        type: "tool_result" as const,
-        toolUseId,
-        content: "Not run: a person stopped you before it ran.",
-        isError: true,
-      })),
-    });
-  }
-  appendUserText(t, line);
-  t.postedUpTo = t.messages.length;
-  t.continued = { prompt: line };
-  return t;
-}
+export { appendUserText, continuedTranscript } from "./run-transcript";
 
-/** Adds text to the conversation as the person's side (joined to a last user message, never two in a row). */
 /** Replies in a row a run may rewrite because people overtook them (`Transcript.overtaken`). */
 export const OVERTAKEN_MAX = 2;
 /** The longest reply rewritten when overtaken: a greeting or a quick answer. A longer one is substance, and goes out. */
@@ -10847,17 +10804,6 @@ export const OVERTAKEN_MAX_CHARS = 200;
 /** What the next turn reads before the messages that overtook its reply: its draft, unsent, and to answer all of it. */
 export const overtakenNote = (draft: string) =>
   `[Your reply was not sent: they wrote again before it went out (their new messages follow). It was: "${cutText(draft.trim(), 600)}". Answer everything they said, the earlier messages too, in one message, as your first answer to them.]`;
-
-export function appendUserText(t: Pick<Transcript, "messages">, text: string) {
-  const last = t.messages.at(-1);
-  if (last?.role === "user") {
-    const blocks: ContentBlock[] =
-      typeof last.content === "string" ? [{ type: "text", text: last.content }] : last.content;
-    last.content = [...blocks, { type: "text", text }];
-  } else {
-    t.messages.push({ role: "user", content: [{ type: "text", text }] });
-  }
-}
 
 /**
  * Whether a note for this wait is already in the conversation (same channel and thread): the agent's last message

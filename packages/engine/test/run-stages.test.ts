@@ -7,6 +7,7 @@ import {
   buildStageHandoffPacket,
   CONVERSATION_SESSION_CAP,
   checkStageLoop,
+  continuedTranscript,
   createAgent,
   createGoalToolSource,
   createJobHandlers,
@@ -253,6 +254,35 @@ describe("pure stage parsing, bounds, timecodes, and handoff packet", () => {
     expect(validateTimecodes(past, 10).ok).toBe(true);
     expect(validateTimecodes(past, 10, { toleranceSeconds: 0.1 }).ok).toBe(false);
     expect(validateTimecodes(extractJsonTimecodes([{ start: 0, end: 12 }]), 10).ok).toBe(false);
+  });
+
+  test("Continuar keeps completed stages without replaying a transition or charging old tool calls", () => {
+    const stage: RunStage = {
+      stage: "orders",
+      facts: ["12 rows"],
+      files: [{ path: "work/orders.json", sizeBytes: 400, checks: ["valid JSON"] }],
+      next: "Build the report",
+      at: "2026-12-23T15:00:00Z",
+      executedAt: 19,
+    };
+    const resumed = continuedTranscript(
+      {
+        system: [],
+        messages: [],
+        postedUpTo: 0,
+        postedCount: 0,
+        stages: [stage],
+        pendingStage: { stageIndex: 0, stage: stage.stage, next: stage.next, rotated: true, targetSessionId: "old" },
+      },
+      "Continuar",
+    );
+    expect(resumed.stages).toEqual([{ ...stage, executedAt: 0 }]);
+    expect(resumed.stages?.[0]?.files).not.toBe(stage.files);
+    expect(resumed.pendingStage).toBeUndefined();
+    expect(resumed.stageFinished).toBeUndefined();
+    expect(checkStageLoop(resumed.stages ?? [], "updated orders", stage.files, 1, false)).toBeNull();
+    expect(checkStageLoop(resumed.stages ?? [], "orders", stage.files, 1, false)).toContain("already recorded");
+    expect(stage.executedAt).toBe(19);
   });
 
   test("buildStageHandoffPacket carries request, goal, stages, instructions, bounds, masking, and untrusted framing", () => {

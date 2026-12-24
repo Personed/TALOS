@@ -25,6 +25,10 @@ export function continuedTranscript(stopped: Transcript, line: string): Transcri
     postedUpTo: 0,
     postedCount: 0,
     ...(stopped.repo ? { repo: stopped.repo } : {}),
+    // Preserve verified outputs across Continuar. Tool call counts and pending transitions belong to the old run.
+    ...(stopped.stages?.length
+      ? { stages: structuredClone(stopped.stages).map((stage) => ({ ...stage, executedAt: 0 })) }
+      : {}),
     // The same tools and model: the thinking blocks it replays stay valid only with the same `tools`.
     ...(stopped.toolGroups ? { toolGroups: stopped.toolGroups } : {}),
     // The same layout too: the notes stay where the thinking it replays read them.
