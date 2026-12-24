@@ -19,7 +19,6 @@ import {
   type TaskExecutor,
   VAULT_PROTOCOL,
   vaultAad,
-  workspacePath,
 } from "@talos/adapters";
 import { ASK_AGAIN, approvalNeeded, type RepoFacts } from "@talos/adapters/command-policy";
 import { and, eq, isNull, schema } from "@talos/db";
@@ -58,7 +57,7 @@ import { copyToComputer } from "./file-pulls";
 import { readForModel } from "./file-reader";
 import { cutText, formatBytes, textOfBytes } from "./format";
 import { mergeReposOfCall } from "./git/repos";
-import { fullMachinePath, pathInOwnFolder, requestFolderAccess } from "./machine-access";
+import { pathInOwnFolder, requestFolderAccess } from "./machine-access";
 import {
   HOLD_MAX_MS,
   type HoldRow,
@@ -117,9 +116,14 @@ import {
   SANDBOX_LIMITS,
   SANDBOX_SCOPE,
   type SandboxDeps,
+  shellQuote,
+  toolPath,
   truncateOutput,
   withSandbox,
 } from "./sandbox";
+
+export { shellQuote, toolPath };
+
 import { friendlyLabel, requestSecretTool } from "./secret-request-tool";
 import { MAKE_KEY_TOOL, REQUEST_SECRET_TOOL, secretFilePaths } from "./secrets";
 import { agentSkillByName, type SkillDeps, skillFilesOf, skillFilesOver, skillFolderFiles } from "./skills";
@@ -370,7 +374,7 @@ const heldForApproval = (error: unknown, verb: string): ToolOutput | null =>
   (error.code === "approval_needed" || (error.code === "not_allowed" && policyRefusal(error.message)))
     ? { content: `${verb}: ${error.message}`, isError: true, data: { code: `command.${error.code}` } }
     : null;
-const quote = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
+const quote = shellQuote;
 
 const RUNNERS = {
   python: { ext: "py", bin: "python3" },
@@ -520,18 +524,6 @@ const ephemeralWorkNote = (info: ComputerInfo) =>
   info.kind === "ephemeral"
     ? " Each call starts a fresh environment. Files don't persist between calls. Save results to Drive with `create_artifact`."
     : "";
-
-/**
- * A file tool's path: relative to the agent's folder, or absolute on a
- * connected computer that grants folders (protocol 10), where the runner
- * checks it against the folders allowed for this agent (`not_allowed`).
- */
-export function toolPath(raw: string, info: ComputerInfo, hasComputer = false): string {
-  return (
-    ((hasComputer || (info.kind === "machine" && info.protocol >= ACCESS_PROTOCOL)) && fullMachinePath(raw)) ||
-    workspacePath(raw)
-  );
-}
 
 /** What the model sees from a command: exit code first (it is the line kept in "Recent actions"). */
 function execOutput(label: string, r: ExecResult, seconds: number, timeout: number): ToolOutput {

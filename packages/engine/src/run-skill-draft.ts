@@ -189,6 +189,7 @@ const NOISE_TOOLS = new Set([
   "react",
   "say_now",
   "set_goal",
+  "finish_stage",
   "pass",
   "stop_work",
   "find_tools",

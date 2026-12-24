@@ -1436,7 +1436,8 @@ export const ROUTINE_SESSION_CAP = 60_000;
 /**
  * How full a session is, for `ROUTINE_SESSION_CAP` and `CONVERSATION_SESSION_CAP`: the larger of the session's own
  * budget (`brain_sessions.last_used_tokens`, the last call's occupancy) and the largest context a call of its latest
- * run read (`model_call.maxContext`). Null when neither was recorded: a routine's firing then starts afresh, a
+ * run read (`model_call.maxContext`), counted from where the run moved to this session: a stage's fresh session
+ * (docs/adr/doug-0198-stage-checkpoints-and-session-rotation.md) doesn't answer for the full one before it. Null when neither was recorded: a routine's firing then starts afresh, a
  * conversation keeps its session.
  */
 export async function sessionSize(db: Executor, orgId: string, agentId: string, sessionId: string) {
@@ -1448,7 +1449,10 @@ export async function sessionSize(db: Executor, orgId: string, agentId: string, 
         where s.org_id = ${orgId}::uuid and s.kind = 'model_call' and s.run_id = (
           select r.id from ${schema.agentRuns} r
             where r.org_id = ${orgId}::uuid and r.agent_id = ${agentId}::uuid and r.brain_session_id = ${sessionId}
-            order by r.created_at desc limit 1)) as context`),
+            order by r.created_at desc limit 1)
+          and s.seq > coalesce((select max(m.seq) from ${schema.agentRunSteps} m
+            where m.org_id = s.org_id and m.run_id = s.run_id and m.kind = 'context'
+              and m.data->'stageSessionRotated'->>'to' = ${sessionId}), -1)) as context`),
   );
   const sizes = [row?.budget, row?.context].map(Number).filter((n) => Number.isFinite(n) && n > 0);
   return sizes.length > 0 ? Math.max(...sizes) : null;

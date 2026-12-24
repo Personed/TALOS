@@ -587,6 +587,7 @@ export * from "./run-proof";
 export * from "./run-resume";
 export * from "./run-skill";
 export * from "./run-skill-draft";
+export * from "./run-stages";
 export { STOP_REASON_MAX, setStopReason, stoppedText, tellAgentStopped } from "./run-stopped";
 export * from "./run-tool-tokens";
 export * from "./run-tools";
