@@ -6,10 +6,10 @@ RUN bun install --frozen-lockfile --filter='!@talos/mobile' --filter='!@talos/de
  && bun build apps/server/runner/main.ts --target=node --banner '#!/usr/bin/env node' --outfile /runner.mjs
 
 # The same pinned linux/amd64 browser tools as the self-hosted computer.
-FROM oven/bun:1.4.4
+FROM oven/bun:1.4.4 AS computer
 WORKDIR /srv
 RUN apt-get update \
- && apt-get install -y --no-install-recommends ca-certificates curl git util-linux ffmpeg \
+ && apt-get install -y --no-install-recommends ca-certificates curl git util-linux ffmpeg bash libatomic1 \
     tigervnc-standalone-server xauth dbus-x11 xfce4-session xfwm4 xfce4-panel xfdesktop4 \
     xfce4-settings thunar xfce4-terminal adwaita-icon-theme fonts-dejavu-core \
     python3 python3-gi python3-xlib xdotool scrot at-spi2-core \
@@ -22,6 +22,17 @@ RUN apt-get update \
  && tar -xzf /tmp/obscura.tar.gz -C /usr/local/bin obscura \
  && rm /tmp/obscura.tar.gz \
  && chmod 755 /usr/local/bin/agent-browser /usr/local/bin/obscura
+# A single read-only installation per image. Downloads and temporary homes never enter the final layers.
+COPY deploy/vertra/clis.sh /srv/clis.sh
+RUN sh /srv/clis.sh install
+ENV PATH="/opt/talos-clis/bin:${PATH}"
+
+FROM computer AS checked
+USER bun
+RUN --network=none sh /srv/clis.sh verify > /tmp/image-clis.json
+
+FROM computer
+COPY --from=checked /tmp/image-clis.json /srv/image-clis.json
 COPY --from=build /runner.mjs /srv/talos-runner.mjs
 COPY deploy/vertra/computer.sh LICENSE NOTICE ./
 ENV NODE_ENV=production BUN_JSC_useJIT=0 TALOS_RUNNER_AUTO_UPDATE=off \

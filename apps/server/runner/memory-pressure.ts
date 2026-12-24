@@ -154,9 +154,9 @@ export class MemoryPressureMonitor {
     return this.current?.level ?? "ok";
   }
 
-  /** O(1) cached available memory for `RequestRunner.admit()`. On Linux, reads procfs/cgroupfs once if not yet sampled. */
-  effectiveMemAvailable(): number | null {
-    if (this.current !== null) return this.current.availableBytes;
+  /** On a small Linux computer recheck the cgroup between turns, even if the last sample still includes the last CLI. */
+  effectiveMemAvailable(fresh = false): number | null {
+    if (this.current !== null && (!fresh || this.platform !== "linux")) return this.current.availableBytes;
     if (this.platform !== "linux") return null;
     const meminfo = readTextSync(this.meminfoFile);
     if (!meminfo) return null;

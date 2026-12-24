@@ -740,6 +740,33 @@ test("an approval is judged on its script exactly: a second line is a second com
   expect(asked).toEqual([]);
 });
 
+test.skipIf(!posix)("on-demand Codex closes its app-server and resumes the saved thread on the next turn", async () => {
+  const t = await setup();
+  const ctx = {
+    workspaceReal: path.join(t.root, "ws"),
+    exec: true,
+    token: "agm_x",
+    onDemandClis: true,
+    codex: { ...t.ctx, runs: t.runs },
+  };
+  for (const n of [1, 2]) {
+    const final = await handleRequest(
+      ctx,
+      {
+        op: "brain.turn",
+        ...request(n, "Say pong"),
+        keepAlive: true,
+      },
+      { signal: new AbortController().signal, output: () => {} },
+    );
+    expect(final).toMatchObject({ final: { type: "done" } });
+    expect(t.app.size).toBe(0);
+    expect(t.runs.size).toBe(0);
+  }
+  expect(t.rpcs("thread/start")).toHaveLength(1);
+  expect(t.rpcs("thread/resume")).toHaveLength(1);
+});
+
 test.skipIf(!posix)(
   "a plan turn runs in a read-only sandbox without network; a background turn leaves no app-server",
   async () => {
