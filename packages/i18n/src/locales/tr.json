@@ -5292,7 +5292,7 @@
     "title": "Doug Wallet",
     "unreached": {
       "title": "Cüzdan henüz kullanılamıyor",
-      "text": "Bu sunucu talos.app'e ulaşamadı. Denemeye devam ediyor."
+      "text": "Sunucu hâlâ cüzdana bağlanmayı deniyor."
     },
     "available": "Kullanılabilir bakiye",
     "credits_one": "kredi",
@@ -23667,15 +23667,15 @@
   },
   "mediaGen": {
     "unreached": {
-      "title": "talos.app ile iletişim kuramadık",
-      "text": "Görsel ve video üretimi talos.app üzerinden yapılır. Bu sunucunun https://talos.app adresine (443 numaralı port) erişimini kontrol edip tekrar deneyin."
+      "title": "Medya oluşturucu yanıt vermedi",
+      "text": "Biraz sonra tekrar deneyin. Geçmişinize hâlâ erişebilirsiniz."
     },
     "off": {
-      "title": "Medya burada kurulu değil",
-      "text": "Görsel ve video üretmek için medya hizmeti gerekir ve o henüz kurulmadı."
+      "title": "Yerel üretim yapılandırılmadı",
+      "text": "Yöneticinizden TALOS oluşturucusunu etkinleştirip bir görsel veya video modeli yüklemesini isteyin."
     },
     "title": "Medya",
-    "subtitle": "Yapay zekâyla görsel ve video oluşturun, ücreti çalışma alanının kredileriyle ödenir",
+    "subtitle": "Çalışma alanının görselleri ve videoları",
     "credits_one": "{{formatted}} kredi",
     "credits_other": "{{formatted}} kredi",
     "form": "Oluştur",

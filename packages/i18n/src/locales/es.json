@@ -5531,7 +5531,7 @@
     "title": "Doug Wallet",
     "unreached": {
       "title": "La cartera todavía no está disponible",
-      "text": "Este servidor no ha llegado a talos.app. Sigue intentándolo."
+      "text": "El servidor sigue intentando conectarse a la cartera."
     },
     "available": "Saldo disponible",
     "credits_one": "crédito",
@@ -24338,15 +24338,15 @@
   },
   "mediaGen": {
     "unreached": {
-      "title": "No pudimos comunicarnos con talos.app",
-      "text": "Generar imágenes y videos pasa por talos.app. Revisa el acceso de este servidor a https://talos.app (puerto 443) e inténtalo de nuevo."
+      "title": "El generador multimedia no responde",
+      "text": "Vuelve a intentarlo en un momento. Tu historial sigue disponible."
     },
     "off": {
-      "title": "Los medios no están configurados aquí",
-      "text": "Crear imágenes y videos necesita el servicio de medios, y todavía no está configurado."
+      "title": "Generación local sin configurar",
+      "text": "Pide al administrador que active el generador de TALOS e instale un modelo de imagen o vídeo."
     },
     "title": "Medios",
-    "subtitle": "Genera imágenes y videos con IA, pagados con los créditos del espacio de trabajo",
+    "subtitle": "Imágenes y vídeos del espacio de trabajo",
     "credits_one": "{{formatted}} crédito",
     "credits_many": "{{formatted}} de créditos",
     "credits_other": "{{formatted}} créditos",

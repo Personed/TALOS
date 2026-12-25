@@ -109,19 +109,23 @@ function Body({ g }: { g: MediaGenerationView }) {
             value={t("mediaGen.secondsValue", { count: g.options.seconds })}
           />
         ) : null}
-        <GroupedRow icon="wallet" label={w.credits} value={g.credits.toLocaleString(i18n.language)} />
+        {g.credits > 0 && (
+          <GroupedRow icon="wallet" label={w.credits} value={g.credits.toLocaleString(i18n.language)} />
+        )}
         {who ? <GroupedRow icon={g.agentId ? "agent" : "person"} label={w.by} value={who} /> : null}
         <GroupedRow icon="calendar" label={w.when} value={`${when.day(g.createdAt)}, ${when.time(g.createdAt)}`} />
       </GroupedList>
       <GroupedList>
         {look === "image" || look === "video" ? <GroupedRow icon="eye" label={w.open} chevron onPress={open} /> : null}
         <GroupedRow icon="copy" label={w.copyPrompt} onPress={copy} />
-        <GroupedRow
-          icon="replay"
-          label={w.reuse}
-          chevron
-          onPress={() => openNewMedia({ kind: g.kind, model: g.model, prompt: g.prompt })}
-        />
+        {model && (
+          <GroupedRow
+            icon="replay"
+            label={w.reuse}
+            chevron
+            onPress={() => openNewMedia({ kind: g.kind, model: g.model, prompt: g.prompt })}
+          />
+        )}
       </GroupedList>
     </>
   );

@@ -5131,7 +5131,7 @@
     "title": "Doug Wallet",
     "unreached": {
       "title": "钱包暂时无法使用",
-      "text": "这台服务器还没有连上 talos.app，正在继续尝试。"
+      "text": "服务器仍在尝试连接钱包。"
     },
     "available": "可用余额",
     "credits_other": "积分",
@@ -23218,15 +23218,15 @@
   },
   "mediaGen": {
     "unreached": {
-      "title": "无法连接 talos.app",
-      "text": "生成图片和视频要经过 talos.app。请检查这台服务器能否访问 https://talos.app（443 端口），然后重试。"
+      "title": "媒体生成服务未响应",
+      "text": "请稍后重试。你仍可查看历史记录。"
     },
     "off": {
-      "title": "这里还没有设置媒体",
-      "text": "生成图片和视频需要媒体服务，而它还没有设置。"
+      "title": "尚未配置本地生成",
+      "text": "请联系管理员启用 TALOS 生成服务并安装图像或视频模型。"
     },
     "title": "媒体",
-    "subtitle": "用 AI 生成图片和视频，用工作区的积分支付",
+    "subtitle": "工作区的图片和视频",
     "credits_other": "{{formatted}} 积分",
     "form": "生成",
     "kind": "类型",

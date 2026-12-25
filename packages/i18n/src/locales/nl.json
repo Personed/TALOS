@@ -5376,7 +5376,7 @@
     "title": "Doug Wallet",
     "unreached": {
       "title": "De portemonnee is nog niet beschikbaar",
-      "text": "Deze server heeft talos.app niet bereikt. Hij blijft het proberen."
+      "text": "De server probeert nog steeds de portemonnee te bereiken."
     },
     "available": "Beschikbaar saldo",
     "credits_one": "credit",
@@ -23904,15 +23904,15 @@
   },
   "mediaGen": {
     "unreached": {
-      "title": "We konden talos.app niet bereiken",
-      "text": "Afbeeldingen en video's maken loopt via talos.app. Controleer of deze server https://talos.app (poort 443) kan bereiken en probeer het opnieuw."
+      "title": "De mediagenerator reageert niet",
+      "text": "Probeer het zo nog eens. Je geschiedenis blijft beschikbaar."
     },
     "off": {
-      "title": "Media is hier niet ingesteld",
-      "text": "Afbeeldingen en video's maken vraagt de mediadienst, en die is nog niet ingesteld."
+      "title": "Lokale generatie is niet ingesteld",
+      "text": "Vraag de beheerder om de TALOS-generator in te schakelen en een beeld- of videomodel te installeren."
     },
     "title": "Media",
-    "subtitle": "Maak afbeeldingen en video's met AI, betaald met de credits van de werkruimte",
+    "subtitle": "Afbeeldingen en video's van de werkruimte",
     "credits_one": "{{formatted}} credit",
     "credits_other": "{{formatted}} credits",
     "form": "Maken",

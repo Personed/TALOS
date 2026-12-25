@@ -104,6 +104,7 @@ export interface MediaPack {
 }
 
 export interface MediaOverview {
+  local?: boolean;
   balance: number;
   models: MediaModel[];
   packs: MediaPack[];

@@ -18,19 +18,21 @@ afterEach(async () => {
 const ORG = "0b0b0b0b-0b0b-4b0b-8b0b-0b0b0b0b0b0b";
 const OTHER_ORG = "0c0c0c0c-0c0c-4c0c-8c0c-0c0c0c0c0c0c";
 
-// A real installation, which reaches TALOS's relay without being told to.
+// Production and development both require an explicit relay.
 const installed = (env: Record<string, string> = {}) =>
   testConfig({ NODE_ENV: "production", PUBLIC_URL: "https://self.example", ...env });
 
 describe("walletModeOf", () => {
   const config = installed;
-  test("direct with the wallet service, relay by default, off when turned off or when the relay is itself", () => {
+  test("direct with the wallet service, off by default or when the relay is itself", () => {
     expect(walletModeOf(config({ ZIM_MEDIA_URL: "https://w.example", ZIM_MEDIA_SECRET: "s".repeat(32) }))).toBe(
       "direct",
     );
-    expect(walletModeOf(config({}))).toBe("relay");
+    expect(walletModeOf(config({}))).toBe("off");
     expect(walletModeOf(config({ WALLET_RELAY_URL: "off" }))).toBe("off");
-    expect(walletModeOf(config({ PUBLIC_URL: "https://talos.app" }))).toBe("off");
+    expect(
+      walletModeOf(config({ PUBLIC_URL: "https://relay.example", WALLET_RELAY_URL: "https://relay.example/relay" })),
+    ).toBe("off");
     expect(walletModeOf(config({ WALLET_RELAY_URL: "https://relay.example/api/wallet-relay/v1" }))).toBe("relay");
   });
 });
@@ -38,7 +40,7 @@ describe("walletModeOf", () => {
 // Test and development servers on this machine had registered themselves on TALOS's production relay
 // (docs/adr/doug-0135-doug-wallet.md, addendum 2026-12-05).
 describe("the relay's default by mode", () => {
-  const RELAY = "https://talos.app/api/wallet-relay/v1";
+  const RELAY = "https://relay.example/api/wallet-relay/v1";
   const env = { DATABASE_URL: "sqlite:////tmp/talos-config-test.db", TALOS_SECRET: "dev-secret-".padEnd(48, "x") };
 
   test("a test, a harness or `bun run dev` that doesn't ask for it reaches no relay: nothing registers", () => {
@@ -63,11 +65,11 @@ describe("the relay's default by mode", () => {
       expect(walletModeOf(config)).toBe("relay");
   });
 
-  test("a real installation reaches TALOS's relay without a word, one for this machine only too", () => {
+  test("a production install never registers itself by default", () => {
     for (const PUBLIC_URL of ["https://chat.acme.com", "http://localhost:3000"]) {
       const config = loadConfig({ ...env, NODE_ENV: "production", PUBLIC_URL });
-      expect(config.WALLET_RELAY_URL).toBe(RELAY);
-      expect(walletModeOf(config)).toBe("relay");
+      expect(config.WALLET_RELAY_URL).toBe("off");
+      expect(walletModeOf(config)).toBe("off");
     }
   });
 });

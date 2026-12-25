@@ -25,7 +25,7 @@ const NO_SERVICES = {
 
 describe("GET /api/app/legal", () => {
   test("public, with nothing signed in: a fresh installation has no company details, and its retention numbers", async () => {
-    // An installation runs in production, where TALOS's wallet relay is the default (doug-0135, addendum 2026-12-05).
+    // An installation runs in production, with no default wallet (ADR 9016).
     const t = await createTestServer({ env: { NODE_ENV: "production" } });
     const res = await browser(t)("/api/app/legal");
     expect(res.status).toBe(200);
@@ -46,16 +46,13 @@ describe("GET /api/app/legal", () => {
       storage: "database",
       telemetryForced: false,
       companyRequestsRetentionDays: 365,
-      // Composio too: with no key of its own, apps go through TALOS's connector relay (doug-0072). And Doug Wallet
-      // through TALOS's wallet relay (doug-0135), which brings images and videos with it.
+      // Composio too: with no key of its own, apps go through TALOS's connector relay (doug-0072).
       services: {
         ...NO_SERVICES,
         push: true,
         pushRelay: true,
         telemetry: true,
         composio: true,
-        walletRelay: true,
-        media: true,
       },
     });
     await t.close();
@@ -97,8 +94,6 @@ describe("GET /api/app/legal", () => {
         pushRelay: true,
         telemetry: true,
         composio: true,
-        walletRelay: true,
-        media: true,
       },
     });
     await t.close();
@@ -186,7 +181,7 @@ describe("GET /api/app/legal", () => {
     // A test server reaches no relay unless it asks (doug-0135, addendum 2026-12-05): the installation's default.
     const servicesOf = async (env: Record<string, string> = {}) => {
       const t = await createTestServer({
-        env: { WALLET_RELAY_URL: "https://talos.app/api/wallet-relay/v1", ...env },
+        env: { WALLET_RELAY_URL: "https://relay.example/api/wallet-relay/v1", ...env },
       });
       const facts = (await (await browser(t)("/api/app/legal")).json()) as {
         services: { walletRelay: boolean; media: boolean };

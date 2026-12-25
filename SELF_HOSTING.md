@@ -359,7 +359,7 @@ nothing from this.
 <details>
 <summary><b>A fixed Brazilian IP</b></summary>
 
-With Doug Wallet (Configuration, below: on out of the box through TALOS, or a wallet service of your own with
+With Doug Wallet (Configuration, below: an explicit private relay or a wallet service of your own with
 `ZIM_MEDIA_URL` and `ZIM_MEDIA_SECRET`), owners and admins find **IP fixo
 brasileiro** in Settings › Usage (and on the phone's Usage screen): a residential address in Brazil, R$ 5 a month
 paid from the workspace's Doug Wallet credits. When nobody's computer lends its internet, the workspace's own
@@ -875,7 +875,8 @@ ones a self-hosted instance usually touches:
 | `JEV_RELAY_URL` | `https://talos.app` | Jev's courtesy week: 7 days of TALOS's Jev, once per TALOS account, while the owner connects their own key. `off` hides the offer. |
 | `COMPOSIO_API_KEY`, `COMPOSIO_WEBHOOK_SECRET` | | Your Composio project: Gmail and Outlook mailboxes and the services connected through Composio (below). Without it they go through TALOS's connector relay. |
 | `COMPOSIO_RELAY_URL` | `https://talos.app/api/composio-relay/v1` | TALOS's connector relay, used when `COMPOSIO_API_KEY` is unset; `off` turns it off. |
-| `WALLET_RELAY_URL` | `https://talos.app/api/wallet-relay/v1` | TALOS's wallet relay: Doug Wallet and the paid services that aren't an agent's brain (below), used when `ZIM_MEDIA_URL` and `ZIM_MEDIA_SECRET` are unset; `off` turns it off. |
+| `TALOS_MEDIA_DIR` | unset | Private shared directory for the optional offline generator. See [Local media](#local-media). |
+| `WALLET_RELAY_URL` | `off` | Explicit private HTTPS relay for paid services. Ignored with local media. |
 | `COMPOSIO_AUTH_CONFIGS`, `COMPOSIO_CALLS_PER_MONTH` | `0` for the cap (none) | Auth configs of your own per toolkit (`googledrive=ac_…`), and the Composio calls a workspace may make per month. |
 | `CONNECTOR_GOOGLE_CLIENT_ID`, `CONNECTOR_GOOGLE_CLIENT_SECRET` | | Direct Google Workspace OAuth app (Gmail, Google Calendar and Google Drive), redirect URI `{PUBLIC_URL}/api/app/connectors/oauth/callback`. Works without Composio or `GOOGLE_RELAY`. |
 | `CONNECTOR_GOOGLE_BUNDLES` | `calendar,drive,gmail` | Comma-separated bundles users may request (`calendar`, `drive`, `drive_file`, `gmail`). Use `drive_file` instead of `drive` to limit access to created/opened files. |
@@ -1018,42 +1019,65 @@ creator accounts only, and WhatsApp a WhatsApp Business account, whose id Compos
 Composio's own LinkedIn and YouTube apps share their rate limits and daily quota with all of Composio's
 customers: with heavy use, give them OAuth apps of your own in `COMPOSIO_AUTH_CONFIGS`.
 
-**Doug Wallet: on out of the box, through TALOS.** The only AI you plug in is your agents' brains
-(docs/adr/doug-0135-doug-wallet.md). Everything else is paid from Doug Wallet, a prepaid wallet of credits per
-workspace: calls, voice rooms, Ouvir and voice samples, on the house voice or on GPT-Live; Jev, which picks who
-answers, judges and reads agents' screens; voice messages, dictation, audio and video files, meetings and WhatsApp
-voice notes turned into text, and the WhatsApp agent's own voice notes; web and image search on Brave, pages a plain
-read can't open and `web_map`/`web_crawl` on Firecrawl, and place search on Google; the reserve AI the Doug and the
-WhatsApp agent answer with when every AI of the workspace fails (once the workspace turns it on); the planner of the
-Doug's `web_task`; images and videos (the Mídia page, `generate_image`, `generate_video`); and the fixed Brazilian IP
-(above). With nothing set up, your server reaches all of it through TALOS's wallet relay on talos.app: it
-registers there on first use, no account needed, and TALOS's own keys answer. A workspace pays in credits (what the
-provider charged plus 15%; 1,000 credits are US$ 1), which whoever manages its billing buys in **Doug Wallet**
-through Mercado Pago's checkout. Two things the relay doesn't serve for now: the house voice (TALOS's site keeps it
-off for other installations until the cost of a long call was measured, so calls go out on GPT-Live paid by the
-wallet, or on a key of your own), and PDFs through the wallet's page reader (a page read costs one credit by
-construction; a Firecrawl key or Firecrawl Local of your own reads them, and so does the plain read of a PDF's
-address). A workspace with no credits behaves exactly as before the wallet: DuckDuckGo for a
-search, the plain read of a page, Nominatim for places, a small model for Jev's questions, no microphone without a
-speech engine and no calls without a GPT-Live key.
+<a id="local-media"></a>
 
-**A key of your own always wins**, service by service, and nothing of that service then touches the wallet or
-talos.app: for GPT-Live, the workspace's GPT-Live key or the owner's OpenAI speech key; for Jev, `TYPESAFE_API_KEY`,
-the key saved in **Settings → AI and usage**, or Jev's courtesy week; for speech, an engine in the environment
-(`SPEECH_ENGINES` with a provider's key, or `LOCAL_SPEECH_URL`) or the speech key saved in Settings; for the WhatsApp
-agent's voice notes, `ELEVENLABS_API_KEY`; for search, `BRAVE_SEARCH_API_KEY` or `SEARXNG_URL`; for pages, Firecrawl
-Local (`FIRECRAWL_LOCAL=on`), `FIRECRAWL_API_KEY` or `FIRECRAWL_URL`; for places, `GOOGLE_PLACES_API_KEY`; for the
-navigator, `NAVIGATOR_OPENROUTER_KEY` or the workspace's OpenRouter key. The house voice, the reserve AI, images,
-videos and the fixed IP have no key of your own: they are the wallet's. Every service is on by default, and whoever
-may configure a workspace switches each one off in **Doug Wallet**; the house voice and the reserve AI keep their
-monthly limits, and agents their media allowances. **Privacy:** through the relay, what a wallet-paid service needs
-passes through talos.app to its provider, and talos.app keeps nothing of it, only what each call cost per
-workspace: a generation's request, references and finished file, and the top-up's checkout; a call's audio, and for
-GPT-Live the agent's instructions and the session's setup; Jev's questions; recordings to transcribe and the text of
-the agent's voice notes; search terms, page addresses and place searches; the reserve AI's and the navigator's
-prompts. The table of what leaves the server says exactly what, and the server says so in its log at every start.
-`WALLET_RELAY_URL=off` turns the relay off: no Doug Wallet, and each service goes back to a key of your own or its
-free way.
+**Local media.** The Mídia tab shows the workspace history without a wallet. To generate on this
+host, use a TALOS build that includes ADR 9016 and the matching checkout. No remote service or
+provider account is required. The software does not ship or download model weights.
+
+1. Use a Linux host with sufficient memory for the chosen model. Keep the existing local Drive
+   storage and local backups if files must remain on this host. Leave `ZIM_MEDIA_URL` and
+   `ZIM_MEDIA_SECRET` unset. Run the following from the checkout next to your existing `.env`.
+
+   ```sh
+   sudo install -d -m 0700 -o 1000 -g 1000 media-spool
+   mkdir -p media-models
+   ```
+
+2. Copy one or both trusted, licensed Diffusers model directories with safetensors weights into
+   `media-models`. The worker runs as UID 1000 and needs read access to these files.
+
+   | Directory | Pipeline | Result |
+   | --- | --- | --- |
+   | `media-models/image/` | Stable Diffusion 1.5, `StableDiffusionPipeline` | PNG, 512 × 512, 512 × 288 or 288 × 512 |
+   | `media-models/video/` | Wan 2.1 T2V 1.3B, `WanPipeline` | Silent MP4, 768 × 432 or 432 × 768, 2 or 4 seconds |
+
+   Put `model_index.json` directly in each directory along with all components, including the tokenizer,
+   text encoder, scheduler and VAE. Do not mount an incomplete download or links to an external cache.
+   The worker loads one pipeline at a time. Text prompts only. Local jobs never use workspace credits.
+
+3. Start the app and the isolated worker. Use this same pair of Compose files on subsequent upgrades.
+
+   ```sh
+   docker compose -f docker-compose.yml -f deploy/media/docker-compose.yml up -d --build media talos
+   docker compose -f docker-compose.yml -f deploy/media/docker-compose.yml exec media cat /run/talos-media/status.json
+   ```
+
+   The build installs Python packages. At runtime the worker has no network, published port or access
+   to the app database. A ready worker reports `true` for each installed model kind. Open **Mídia**,
+   enter a short prompt, then check the file in **Drive → Mídia**. If no kind is ready, check model
+   paths and permissions. If the worker is offline, the history remains available. Retry after it starts.
+
+   The default build uses the CPU. Full models, particularly video, can be slow and memory intensive.
+   For an NVIDIA host with container GPU support, set the media build argument `TORCH_INDEX` to the
+   compatible PyTorch CUDA wheel index and give only the media service GPU access in an additional
+   Compose override. Validate runtime and memory with your weights.
+   Each workspace can have four pending requests. Jobs expire after two hours. If the worker stops,
+   new submissions are blocked once the heartbeat expires. Pending jobs fail after a 90-second
+   startup grace period if no worker responds.
+   Never share the spool with agents, backups, web roots or another installation. It temporarily holds
+   prompts and results. Use the bundled Compose overlay or mount the same dedicated directory for
+   both processes and set `TALOS_MEDIA_DIR` on the app. The worker accepts `--spool` and `--models`.
+
+4. To disable generation, let active jobs finish, stop the media service with the overlay, then
+   recreate the app using the base Compose file with `TALOS_MEDIA_DIR` unset. Existing Drive files stay.
+
+**Optional paid services.** The wallet relay is off by default, including in production. Old
+`talos.app` and `dougbot.app` relay addresses are ignored. This also disables other services funded
+only by the relay, including the fixed IP. A deployment that operates a compatible private relay can
+explicitly set `WALLET_RELAY_URL` when not using local media. This registers the instance and sends
+requests to that relay. See the data disclosure table below and ADR doug-0135. A local media directory
+disables the relay. The server refuses a conflicting direct wallet configuration.
 
 **Your wallet's identity: back it up.** A workspace's credits belong to the identity your server registered at
 the relay: the `instance_wallet_relay` row in your database, sealed with `AGENTES_SECRET` (or a module's key). A
@@ -1069,9 +1093,7 @@ you receive `<id>.<secret>`, which you store with `docker compose run --rm talos
 Mercado Pago's checkout in the app's own browser, from the wallet's screen and from Mídia, with no purchase inside the
 app. The iPhone app shows the balance alone: credits are added on the website, mobile Safari included.
 
-**Until the relay answers.** A server that never reached TALOS's wallet relay shows no wallet at all (no balance, no
-page, no Mídia): nothing is promised that isn't there. The wallet appears by itself once the relay answers the
-server's first registration; from then on its page stays, and says so when the relay is away.
+**Until a configured relay answers.** The wallet is hidden. Media history stays available.
 
 **Your own wallet service (optional).** A server that runs a wallet service of its own sets `ZIM_MEDIA_URL` and
 `ZIM_MEDIA_SECRET` instead and reaches no relay: its house services are the keys in its own environment
@@ -1317,7 +1339,7 @@ party only when you turn that service on:
 | Reading, mapping and crawling pages (Firecrawl) | `FIRECRAWL_API_KEY` (hosted Firecrawl) or `FIRECRAWL_URL` (your own); off by default (docs/adr/doug-0068-firecrawl.md). Firecrawl Local, which the image ships (off by default; turn on with `FIRECRAWL_LOCAL=on`, docs/adr/doug-0113-firecrawl-local.md), runs on this server and talks to no third party unless `FIRECRAWL_LOCAL_CLOUD` says so. With none of these, a workspace's Doug Wallet pays for the hosted Firecrawl through TALOS's wallet relay (below) | The address of a page `web_fetch` couldn't read itself (blocked, failed or empty), or of a site `web_map` or `web_crawl` couldn't reach from here. Pages this server read are never sent. With `FIRECRAWL_LOCAL_CLOUD=auto`, also the address of a page Firecrawl Local can't load. |
 | Composio | `COMPOSIO_API_KEY`, or through TALOS's connector relay (below) | Gmail and Outlook mailboxes for agents, and the services connected through it (Google Drive, Calendar, Sheets and Docs, Slack, Microsoft Teams, OneDrive, HubSpot, Salesforce, Zendesk, Asana, Figma, Intercom, Dropbox, Square, Instagram, Facebook, LinkedIn, YouTube, Pinterest, Reddit and WhatsApp Business): Composio holds those connections, and what agents read or write there passes through it, files included. IMAP mailboxes and the other connectors connect directly. |
 | TALOS connector relay | No `COMPOSIO_API_KEY`, unless `COMPOSIO_RELAY_URL=off` | Once, to register the instance: its `PUBLIC_URL` and version. Then everything the server would send Composio (above): which app a person connects and the address their sign-in comes back to, and each tool call's arguments and answer (a post's caption and media links, an email's text), which the relay passes to TALOS's Composio project without keeping them. The apps' sign-ins are held in that project. The relay counts calls, connections and events per installation. |
-| TALOS wallet relay | No `ZIM_MEDIA_URL` and `ZIM_MEDIA_SECRET`, unless `WALLET_RELAY_URL=off` | Once, to register the instance: its `PUBLIC_URL` and version. Then, with the workspace's id on each call, a workspace's balance, usage and top-ups (the pack, and the address Mercado Pago's checkout comes back to), and, for each service a workspace pays with credits and has no key of its own for: images and videos (the request, its reference files and the finished file, passed to the wallet service); the fixed IP's address and credentials (the websites themselves go through the proxy, never talos.app); a call's audio on the house voice; on GPT-Live, the session's setup (the agent's instructions, the browser's connection offer, a hashed id of the person) and its control messages; Jev's questions (as for TypeSafe Jev, above); recordings to transcribe, with their type, language and the workspace's names to listen for, and the text of the WhatsApp agent's voice notes; search terms, page addresses, crawls and place searches; and the reserve AI's and the navigator's requests (the conversation it answers, a page's task and what it saw). The relay passes each on to the wallet service or to the provider (Empirio Labs, OpenAI, TypeSafe, the speech engines, ElevenLabs, Brave, Firecrawl, Google, DeepSeek, OpenRouter) on TALOS's key without keeping it, and keeps only what each call cost, per workspace. |
+| Wallet relay | Only with an explicit private `WALLET_RELAY_URL` and no direct service or local generator | Once, to register the instance: its `PUBLIC_URL` and version. Then, with the workspace's id on each call, a workspace's balance, usage and top-ups (the pack, and the address Mercado Pago's checkout comes back to), and, for each service a workspace pays with credits and has no key of its own for: images and videos (the request, its reference files and the finished file, passed to the wallet service); the fixed IP's address and credentials (the websites themselves go through the proxy, never talos.app); a call's audio on the house voice; on GPT-Live, the session's setup (the agent's instructions, the browser's connection offer, a hashed id of the person) and its control messages; Jev's questions (as for TypeSafe Jev, above); recordings to transcribe, with their type, language and the workspace's names to listen for, and the text of the WhatsApp agent's voice notes; search terms, page addresses, crawls and place searches; and the reserve AI's and the navigator's requests (the conversation it answers, a page's task and what it saw). The relay passes each on to the wallet service or to the provider (Empirio Labs, OpenAI, TypeSafe, the speech engines, ElevenLabs, Brave, Firecrawl, Google, DeepSeek, OpenRouter) on TALOS's key without keeping it, and keeps only what each call cost, per workspace. |
 | MillionSend or Resend | `MILLIONSEND_API_KEY` | Each email the app sends: recipients, subject and body, links included. `SMTP_URL` uses your own mail server instead. |
 | TALOS push relay | A phone signed in to the instance: an Android phone unless `FIREBASE_SERVICE_ACCOUNT` is set, an iPhone unless `APNS_KEY` is, neither when `PUSH_SENDER` is `direct` or `off` | Once, to register the instance: its version. Then, for each push to that phone: its push token (FCM's or Apple's; for an iPhone also the app's bundle id), a title (up to 80 characters), a line of text (up to 180) and what the notification opens (ids of the workspace, conversation or request), which the relay passes to Firebase Cloud Messaging or to Apple without keeping them. |
 | Firebase Cloud Messaging (Google) | An Android phone signed in to the instance (through the relay above, or directly with `FIREBASE_SERVICE_ACCOUNT`) | For each push to that phone: its FCM token, the title, the line of text and what the notification opens. Directly, also a request signed with the service account's key, for an access token. |

@@ -29,7 +29,7 @@ import {
   useReducedMotion,
   useToast,
 } from "@/ui";
-import { useMediaOn } from "../media-gen/logic";
+import { usePaidMediaOn } from "../media-gen/logic";
 import { openNewMedia } from "../media-gen/nav";
 import { ModelLogo } from "../media-gen/parts";
 import { Face } from "../shared/Face";
@@ -107,7 +107,7 @@ function Viewer({
   const current = files[index];
   const detail = useArtifact(orgId, current?.id ?? null, current?.version).data;
   const actions = useFileActions(detail);
-  const mediaOn = useMediaOn();
+  const mediaOn = usePaidMediaOn();
   const [details, setDetails] = useState(false);
   const close = () => goBack();
   useEffect(() => {

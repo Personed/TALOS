@@ -550,7 +550,7 @@ export const ptBRRest = {
     title: "Doug Wallet",
     unreached: {
       title: "A carteira ainda não está disponível",
-      text: "Este servidor não alcançou o talos.app. Ele continua tentando.",
+      text: "O servidor continua tentando se conectar à carteira.",
     },
     available: "Saldo disponível",
     credits_one: "crédito",
@@ -20796,17 +20796,16 @@ export const ptBRRest = {
     },
   },
   mediaGen: {
-    /** Its media goes through talos.app, which this server couldn't reach. */
     unreached: {
-      title: "Não conseguimos falar com o talos.app",
-      text: "Gerar imagens e vídeos passa pelo talos.app. Confira o acesso deste servidor a https://talos.app (porta 443) e tente de novo.",
+      title: "O gerador de mídia não respondeu",
+      text: "Tente de novo em alguns instantes. Seu histórico continua disponível.",
     },
     off: {
-      title: "A Mídia não está configurada aqui",
-      text: "Gerar imagens e vídeos precisa do serviço de mídia, e ele ainda não foi configurado.",
+      title: "Geração local não configurada",
+      text: "Peça ao administrador para ativar o gerador do TALOS e instalar um modelo de imagem ou vídeo.",
     },
     title: "Mídia",
-    subtitle: "Gere imagens e vídeos com IA, pagos com os créditos do workspace",
+    subtitle: "Imagens e vídeos do workspace",
     credits_one: "{{formatted}} crédito",
     credits_other: "{{formatted}} créditos",
     form: "Gerar",

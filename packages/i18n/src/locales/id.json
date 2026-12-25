@@ -5140,7 +5140,7 @@
     "title": "Doug Wallet",
     "unreached": {
       "title": "Dompet belum tersedia",
-      "text": "Server ini belum menjangkau talos.app. Ia terus mencoba."
+      "text": "Server masih mencoba terhubung ke dompet."
     },
     "available": "Saldo tersedia",
     "credits_other": "kredit",
@@ -23149,15 +23149,15 @@
   },
   "mediaGen": {
     "unreached": {
-      "title": "Kami tidak dapat menghubungi talos.app",
-      "text": "Pembuatan gambar dan video melewati talos.app. Periksa akses server ini ke https://talos.app (port 443), lalu coba lagi."
+      "title": "Generator media tidak merespons",
+      "text": "Coba lagi sebentar lagi. Riwayat Anda tetap tersedia."
     },
     "off": {
-      "title": "Media belum disiapkan di sini",
-      "text": "Membuat gambar dan video perlu layanan media, dan layanan itu belum disiapkan."
+      "title": "Pembuatan media lokal belum disiapkan",
+      "text": "Minta administrator mengaktifkan generator TALOS dan memasang model gambar atau video."
     },
     "title": "Media",
-    "subtitle": "Buat gambar dan video dengan AI, dibayar dengan kredit ruang kerja",
+    "subtitle": "Gambar dan video ruang kerja",
     "credits_other": "{{formatted}} kredit",
     "form": "Buat",
     "kind": "Jenis",

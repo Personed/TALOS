@@ -79,7 +79,7 @@ export function NewMediaScreen() {
   return (
     <View style={[styles.screen, { backgroundColor: c.grouped }]}>
       <PushedHeader title={w.newTitle} solid={false} grouped />
-      {data ? (
+      {data?.models.length ? (
         <Form models={data.models} balance={data.balance} />
       ) : overview.isLoading ? (
         <View style={styles.in}>
@@ -104,7 +104,10 @@ function Form({ models, balance }: { models: MediaModel[]; balance: number }) {
   const toast = useToast();
   const orgId = useOrgId();
   const params = useLocalSearchParams<{ kind?: string; model?: string; prompt?: string; ref?: string }>();
-  const [kind, setKind] = useState<MediaGenKind>(params.kind === "video" ? "video" : "image");
+  const preferred = params.kind === "video" ? "video" : "image";
+  const [kind, setKind] = useState<MediaGenKind>(
+    models.some((m) => m.kind === preferred) ? preferred : (models[0]?.kind ?? "image"),
+  );
   const [modelId, setModelId] = useState<string | undefined>(params.model);
   const [quality, setQuality] = useState<string | undefined>(undefined);
   const [aspect, setAspect] = useState<string | undefined>(undefined);
@@ -196,12 +199,11 @@ function Form({ models, balance }: { models: MediaModel[]; balance: number }) {
 
   const modelSub = (m: MediaModel) => {
     const f = mediaModelFacts(m);
-    const cost =
-      f.price === null
-        ? null
-        : f.seconds !== null
-          ? t("mediaGen.modelPriceVideo", { price: fmt(f.price), seconds: f.seconds })
-          : t("mediaGen.modelPriceImage", { price: fmt(f.price) });
+    const cost = !f.price
+      ? null
+      : f.seconds !== null
+        ? t("mediaGen.modelPriceVideo", { price: fmt(f.price), seconds: f.seconds })
+        : t("mediaGen.modelPriceImage", { price: fmt(f.price) });
     const line = [f.isNew ? t("mediaGen.isNew") : null, f.bestFor, cost].filter(Boolean).join(" · ");
     return [line, m.description].filter(Boolean).join("\n") || undefined;
   };
@@ -378,7 +380,7 @@ function Form({ models, balance }: { models: MediaModel[]; balance: number }) {
           : null;
   const label = generate.isPending
     ? t("mediaGen.generating")
-    : price !== null
+    : price !== null && price > 0
       ? `${t("mediaGen.generate")} · ${t("mediaGen.credits", { count: price, formatted: fmt(price) })}`
       : t("mediaGen.generate");
 
@@ -410,15 +412,17 @@ function Form({ models, balance }: { models: MediaModel[]; balance: number }) {
         contentContainerStyle={[styles.in, styles.fill]}
       >
         <Locked when={generate.isPending} style={styles.fields}>
-          <Segmented
-            wide
-            value={kind}
-            onChange={(v) => switchKind(v as MediaGenKind)}
-            items={[
-              { key: "image", label: t("mediaGen.image") },
-              { key: "video", label: t("mediaGen.video") },
-            ]}
-          />
+          {models.some((m) => m.kind !== kind) && (
+            <Segmented
+              wide
+              value={kind}
+              onChange={(v) => switchKind(v as MediaGenKind)}
+              items={[
+                { key: "image", label: t("mediaGen.image") },
+                { key: "video", label: t("mediaGen.video") },
+              ]}
+            />
+          )}
           <View>
             <GroupedList>
               <GroupedRow
@@ -496,7 +500,7 @@ function Form({ models, balance }: { models: MediaModel[]; balance: number }) {
           loading={generate.isPending}
           disabled={!ready}
           onPress={submit}
-          {...(price !== null ? { hint: t("mediaGen.price", { price: fmt(price) }) } : {})}
+          {...(price !== null && price > 0 ? { hint: t("mediaGen.price", { price: fmt(price) }) } : {})}
         />
       </View>
     </>

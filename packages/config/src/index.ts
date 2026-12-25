@@ -126,11 +126,15 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       "REMOTE_SANDBOX=e2b can't be set with HOST_COMPUTER_TOKEN: user code must not run on this server's host",
     ]);
   }
-  // Only a real installation goes to TALOS's wallet relay without being told to (docs/adr/doug-0135-doug-wallet.md,
-  // addendum 2026-12-05): a test, a harness or a development server on this machine would register itself on
-  // production. Not told apart by address: an install for this machine only runs at localhost too.
-  if (raw.WALLET_RELAY_URL === undefined && config.NODE_ENV !== "production") config.WALLET_RELAY_URL = "off";
-  // The same for the Marketplace feed (docs/adr/doug-0151-marketplace-feed.md): a test reads no catalog off the internet.
+  // An old .env can still name a public default. Never register there or fall back to a relay from local media.
+  if (config.TALOS_MEDIA_DIR && config.ZIM_MEDIA_URL) {
+    throw new ConfigError(["TALOS_MEDIA_DIR and ZIM_MEDIA_URL cannot be used together"]);
+  }
+  if (config.WALLET_RELAY_URL !== "off") {
+    const host = new URL(config.WALLET_RELAY_URL).hostname.replace(/\.$/, "");
+    if (config.TALOS_MEDIA_DIR || host === "talos.app" || host === "dougbot.app") config.WALLET_RELAY_URL = "off";
+  }
+  // A test reads no Marketplace catalog off the internet.
   if (raw.MARKETPLACE_FEED_URL === undefined && config.NODE_ENV !== "production") config.MARKETPLACE_FEED_URL = "off";
   if (Boolean(config.TALOS_ADMIN_EMAIL) !== Boolean(config.TALOS_ADMIN_PASSWORD)) {
     throw new ConfigError(["TALOS_ADMIN_EMAIL and TALOS_ADMIN_PASSWORD go together: set both or neither"]);

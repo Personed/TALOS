@@ -498,7 +498,7 @@ export const enRest = {
     title: "Doug Wallet",
     unreached: {
       title: "The wallet isn't available yet",
-      text: "This server hasn't reached talos.app. It keeps trying.",
+      text: "The server is still trying to reach the wallet.",
     },
     available: "Available balance",
     credits_one: "credit",
@@ -20892,17 +20892,16 @@ export const enRest = {
   },
   /** The approval portal (ADR 9001): the board where a team follows what its clients approve. */
   mediaGen: {
-    /** Its media goes through talos.app, which this server couldn't reach. */
     unreached: {
-      title: "We couldn't talk to talos.app",
-      text: "Making images and videos goes through talos.app. Check this server's access to https://talos.app (port 443) and try again.",
+      title: "The media generator did not respond",
+      text: "Try again in a moment. Your history is still available.",
     },
     off: {
-      title: "Media isn't set up here",
-      text: "Making images and videos needs the media service, and it hasn't been set up yet.",
+      title: "Local generation is not set up",
+      text: "Ask your administrator to enable the TALOS generator and install an image or video model.",
     },
     title: "Media",
-    subtitle: "Generate images and videos with AI, paid with the workspace's credits",
+    subtitle: "Workspace images and videos",
     credits_one: "{{formatted}} credit",
     credits_other: "{{formatted}} credits",
     form: "Generate",

@@ -1,0 +1,36 @@
+# Optional overlay for the repository's docker-compose.yml. See SELF_HOSTING.md.
+services:
+  talos:
+    environment:
+      TALOS_MEDIA_DIR: /run/talos-media
+      WALLET_RELAY_URL: "off"
+    volumes:
+      - type: bind
+        source: ./media-spool
+        target: /run/talos-media
+        bind:
+          create_host_path: false
+  media:
+    build: ./deploy/media
+    network_mode: none
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    restart: unless-stopped
+    init: true
+    volumes:
+      - type: bind
+        source: ./media-spool
+        target: /run/talos-media
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./media-models
+        target: /models
+        read_only: true
+        bind:
+          create_host_path: false

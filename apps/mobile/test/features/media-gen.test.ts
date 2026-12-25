@@ -190,3 +190,38 @@ test("the words: Portuguese for pt, English for the rest", () => {
   expect(mediaWords("en").newTitle).toBe("Generate media");
   expect(mediaWords("de").newTitle).toBe("Generate media");
 });
+
+test("local video accepts a text prompt on its own with no credits or sound", () => {
+  const wan: MediaModel = {
+    id: "talos-wan",
+    kind: "video",
+    label: "Wan 2.1",
+    description: "",
+    qualities: ["432p"],
+    defaultQuality: "432p",
+    aspects: ["16:9", "9:16"],
+    audio: "none",
+    durations: { min: 2, max: 4, fixed: [2, 4], default: 2 },
+    modesByQuality: { "432p": ["text_to_video"] },
+    inputs: { images: 0, videos: 0, audios: 0, firstFrame: false, lastFrame: false },
+    prices: { "432p": 0 },
+  };
+  const form = mediaForm([wan], {
+    kind: "video",
+    prompt: "Sea",
+    mode: "text",
+    files: NO_MEDIA_FILES,
+    uploading: false,
+    audio: true,
+  });
+  expect(form.price).toBe(0);
+  expect(form.why).toBeNull();
+  expect(form.ask).toEqual({
+    model: wan.id,
+    quality: "432p",
+    aspect: "16:9",
+    mode: "text_to_video",
+    seconds: 2,
+    audio: false,
+  });
+});

@@ -30,6 +30,10 @@ import {
 
 /** Whether this server has Mídia on: the web shows it on the same flag. */
 export function useMediaOn(): boolean {
+  const config = useAuthConfig().data;
+  return config?.mediaLibrary === true || config?.zimMedia === true;
+}
+export function usePaidMediaOn(): boolean {
   return useAuthConfig().data?.zimMedia === true;
 }
 

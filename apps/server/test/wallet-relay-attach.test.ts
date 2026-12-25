@@ -15,7 +15,7 @@ afterEach(async () => {
   while (closers.length > 0) await closers.pop()?.();
 });
 
-const RELAY = "https://talos.app/api/wallet-relay/v1";
+const RELAY = "https://relay.example/api/wallet-relay/v1";
 
 /** A module that wraps keys its own way: a key of its own under an id of its own, the older local one kept. */
 function keyModule(): { module: TALOSModule; id: string } {

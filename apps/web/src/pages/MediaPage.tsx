@@ -71,11 +71,7 @@ import { MediaLibrary } from "./media/MediaLibrary";
 import "./media.css";
 import { ModelMark } from "./media/ModelMark";
 
-/**
- * Mídia (ADR doug-0011): generate an image or a video with the workspace's credits, see what people and agents made,
- * and top the wallet up through Mercado Pago. The models and prices are the Zim Mídia service's; the server is the only
- * one that talks to it.
- */
+/** The library stays available independently of the catalog and the optional wallet. */
 export function MediaPage() {
   const { t, i18n } = useTranslation();
   const { org } = useOrg();
@@ -110,14 +106,18 @@ export function MediaPage() {
   // Back from Mercado Pago: said once, then `?topup` leaves the address (the same as Doug Wallet's page).
   const { pending } = useTopupReturnHere(search.topup, "/org/$orgId/media");
 
-  const data = overview.data;
+  const data = overview.isError ? undefined : overview.data;
+  const ready = data && data.models.length > 0;
+  const unavailable = !data && mediaUnreached(overview.error);
+  const setup = (data?.local && !ready) || (!data && isGone(overview.error));
   return (
     <div className="page page--list media-page">
       <PageHeader
         title={t("mediaGen.title")}
         meta={t("mediaGen.subtitle")}
         actions={
-          data && (
+          data &&
+          !data.local && (
             <div className="media-wallet">
               <span className="media-wallet__balance">
                 <Icon name="coin" size={16} />
@@ -134,40 +134,37 @@ export function MediaPage() {
       />
       {pending && <p className="media-note">{t("wallet.topup.pending")}</p>}
       {overview.isLoading && <LoadingCards count={2} />}
-      {/* A server with no media generation set up says so, not that something was deleted; one that couldn't reach
-          talos.app says that, with a way to try again. */}
-      {overview.isError && !data && mediaUnreached(overview.error) ? (
+      {unavailable || setup ? (
         <EmptyState
           icon="image"
-          title={t("mediaGen.unreached.title")}
+          title={t(unavailable ? "mediaGen.unreached.title" : "mediaGen.off.title")}
           actions={
             <Button loading={overview.isFetching} onClick={() => void overview.refetch()}>
               {t("common.retry")}
             </Button>
           }
         >
-          {t("mediaGen.unreached.text")}
-        </EmptyState>
-      ) : overview.isError && !data && isGone(overview.error) ? (
-        <EmptyState icon="image" title={t("mediaGen.off.title")}>
-          {t("mediaGen.off.text")}
+          {t(unavailable ? "mediaGen.unreached.text" : "mediaGen.off.text")}
         </EmptyState>
       ) : (
-        overview.isError && !data && <ErrorState error={overview.error} onRetry={() => void overview.refetch()} />
+        overview.isError && <ErrorState error={overview.error} onRetry={() => void overview.refetch()} />
       )}
-      {data && (
-        <div className="media-layout">
-          <MediaForm
-            key={arrival?.n ?? 0}
-            models={data.models}
-            balance={data.balance}
-            onTopUp={data.canTopUp ? () => setBuying(true) : undefined}
-            from={arrival ?? undefined}
-          />
-          <MediaGallery models={data.models} />
+      {(data || unavailable || setup) && (
+        <div className={ready ? "media-layout" : undefined}>
+          {ready && (
+            <MediaForm
+              key={data.local ? data.models.map((m) => m.id).join(",") : (arrival?.n ?? 0)}
+              models={data.models}
+              balance={data.balance}
+              localOnly={data.local}
+              onTopUp={data.canTopUp ? () => setBuying(true) : undefined}
+              from={data.local ? undefined : (arrival ?? undefined)}
+            />
+          )}
+          <MediaGallery models={data?.models ?? []} />
         </div>
       )}
-      {data && <TopupDialog open={buying} onOpenChange={setBuying} packs={data.packs} />}
+      {data?.canTopUp && <TopupDialog open={buying} onOpenChange={setBuying} packs={data.packs} />}
     </div>
   );
 }
@@ -206,11 +203,13 @@ function withPending(files: MediaFileSet, pending: PendingFile[]): MediaFileSet 
 function MediaForm({
   models,
   balance,
+  localOnly,
   from,
   onTopUp,
 }: {
   models: MediaModel[];
   balance: number;
+  localOnly?: boolean;
   /** Opens the top-up, where the person may buy credits. */
   onTopUp?: () => void;
   /**
@@ -223,7 +222,9 @@ function MediaForm({
   const { org } = useOrg();
   const api = useApi();
   const toast = useToast();
-  const [kind, setKind] = useState<MediaGenKind>(from?.make === "video" ? "video" : (from?.kind ?? "image"));
+  const [kind, setKind] = useState<MediaGenKind>(
+    from?.make === "video" ? "video" : (from?.kind ?? (models.some((m) => m.kind === "image") ? "image" : "video")),
+  );
   const ofKind = models.filter((m) => m.kind === kind);
   const [modelId, setModelId] = useState<string | undefined>(undefined);
   const model = ofKind.find((m) => m.id === modelId) ?? ofKind[0];
@@ -304,12 +305,11 @@ function MediaForm({
   /** A model's line in the picker: new, what it's best at, its price at its defaults. */
   const modelLine = (m: MediaModel) => {
     const f = mediaModelFacts(m);
-    const cost =
-      f.price === null
-        ? null
-        : f.seconds !== null
-          ? t("mediaGen.modelPriceVideo", { price: fmt(f.price), seconds: f.seconds })
-          : t("mediaGen.modelPriceImage", { price: fmt(f.price) });
+    const cost = !f.price
+      ? null
+      : f.seconds !== null
+        ? t("mediaGen.modelPriceVideo", { price: fmt(f.price), seconds: f.seconds })
+        : t("mediaGen.modelPriceImage", { price: fmt(f.price) });
     return [f.isNew ? t("mediaGen.isNew") : null, f.bestFor, cost].filter(Boolean).join(" · ") || undefined;
   };
 
@@ -553,7 +553,7 @@ function MediaForm({
       aria-label={t("mediaGen.form")}
       // The whole form takes a dropped file; each slot inside takes one for itself first.
       onDragOver={(e) => {
-        if (!dragHasFiles(e)) return;
+        if (localOnly || !dragHasFiles(e)) return;
         e.preventDefault();
         if (!over) setOver(true);
       }}
@@ -562,22 +562,24 @@ function MediaForm({
         setOver(false);
       }}
       onDrop={(e) => {
-        if (!dragHasFiles(e)) return;
+        if (localOnly || !dragHasFiles(e)) return;
         e.preventDefault();
         setOver(false);
         addFiles(Array.from(e.dataTransfer.files));
       }}
     >
-      <Segmented
-        block
-        label={t("mediaGen.kind")}
-        value={kind}
-        onValueChange={switchKind}
-        options={[
-          { value: "image", label: t("mediaGen.image") },
-          { value: "video", label: t("mediaGen.video") },
-        ]}
-      />
+      {models.some((m) => m.kind !== kind) && (
+        <Segmented
+          block
+          label={t("mediaGen.kind")}
+          value={kind}
+          onValueChange={switchKind}
+          options={[
+            { value: "image", label: t("mediaGen.image") },
+            { value: "video", label: t("mediaGen.video") },
+          ]}
+        />
+      )}
       <FormStack>
         <Field label={t("mediaGen.model")}>
           <Select
@@ -597,24 +599,26 @@ function MediaForm({
             }))}
           />
         </Field>
-        <MediaInput
-          kind={kind}
-          modes={modes}
-          mode={mode}
-          spec={spec}
-          refsSpec={mediaModeSpec(model, q, "references")}
-          modeWords={(m) => mediaModeWords(model, q, m, i18n.language)}
-          files={files}
-          pending={pending}
-          aspect={a}
-          over={over}
-          onMode={(next) => choose(model, q, next)}
-          onFiles={addFiles}
-          onRemove={remove}
-          onSwap={swap}
-          onReorder={reorder}
-          onLibrary={setLibrary}
-        />
+        {!localOnly && (
+          <MediaInput
+            kind={kind}
+            modes={modes}
+            mode={mode}
+            spec={spec}
+            refsSpec={mediaModeSpec(model, q, "references")}
+            modeWords={(m) => mediaModeWords(model, q, m, i18n.language)}
+            files={files}
+            pending={pending}
+            aspect={a}
+            over={over}
+            onMode={(next) => choose(model, q, next)}
+            onFiles={addFiles}
+            onRemove={remove}
+            onSwap={swap}
+            onReorder={reorder}
+            onLibrary={setLibrary}
+          />
+        )}
         <Field
           label={t("mediaGen.prompt")}
           labelAside={
@@ -694,7 +698,7 @@ function MediaForm({
               ? t("mediaGen.quoting")
               : needsQuote && quote.isError
                 ? t("mediaGen.quoteFailed")
-                : price !== null && !short
+                : price !== null && price > 0 && !short
                   ? t("mediaGen.leaves", { balance: fmt(balance), left: fmt(balance - price) })
                   : ""}
           </span>
@@ -706,7 +710,7 @@ function MediaForm({
           >
             {generate.isPending
               ? t("mediaGen.generating")
-              : price !== null && !quoting
+              : price !== null && price > 0 && !quoting
                 ? t("mediaGen.generateFor", { price: fmt(price) })
                 : t("mediaGen.generate")}
           </Button>
@@ -763,9 +767,10 @@ type GalleryKind = "all" | MediaGenKind;
 function MediaGallery({ models }: { models: MediaModel[] }) {
   const { t, i18n } = useTranslation();
   const { org } = useOrg();
-  const [scope, setScope] = useState<"mine" | "all">("mine");
+  const [scope, setScope] = useState<"mine" | "all">(models.length ? "mine" : "all");
   const [shown, setShown] = useState<GalleryKind>("all");
   const list = useMediaGenerations(org.id, scope === "mine");
+  if (!models.length && scope === "all" && list.data?.length === 0) return null;
   const items = (list.data ?? []).filter((g) => shown === "all" || g.kind === shown);
   const days: { label: string; items: MediaGenerationView[] }[] = [];
   for (const g of items) {
@@ -805,7 +810,7 @@ function MediaGallery({ models }: { models: MediaModel[] }) {
       {list.isError && <ErrorState error={list.error} onRetry={() => void list.refetch()} />}
       {list.data && items.length === 0 && (
         <EmptyState icon="image" title={t("mediaGen.empty.title")}>
-          {t("mediaGen.empty.text")}
+          {models.length > 0 && t("mediaGen.empty.text")}
         </EmptyState>
       )}
       {days.length > 0 && (
@@ -932,10 +937,12 @@ function GenerationItem({
               <span className="media-tile__title">
                 {t(refusedByService(g.error) ? "mediaGen.refused" : "mediaGen.failedTitle")}
               </span>
-              <span className="media-tile__line">{t("mediaGen.creditsBack")}</span>
-              <Button size="sm" icon="refresh" loading={again.isPending} onClick={retry}>
-                {t("common.retry")}
-              </Button>
+              {g.credits > 0 && <span className="media-tile__line">{t("mediaGen.creditsBack")}</span>}
+              {model && (
+                <Button size="sm" icon="refresh" loading={again.isPending} onClick={retry}>
+                  {t("common.retry")}
+                </Button>
+              )}
             </>
           ) : (
             <>
