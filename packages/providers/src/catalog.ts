@@ -909,6 +909,16 @@ export const MODEL_CATALOG: Record<string, ModelInfo> = {
     reasoning: true,
     efforts: ["max", "xhigh", "high", "medium", "low"],
   },
+  // Early access is per key. Keep the default, key check and Auto tier pinned to 1.4 (ADR 0187).
+  "subq-savant-1.5": {
+    provider: "subq",
+    label: "SubQ Savant 1.5",
+    prices: { input: 50, output: 250, cacheRead: 5, cacheWrite: 50 },
+    contextWindow: 4_000_000,
+    serverSideFallback: false,
+    reasoning: true,
+    efforts: ["max", "high", "low"],
+  },
   // SubQ Savant 1.4 (preview): Chat Completions/Responses, 4M context, tools and structured output. It always
   // reasons; the adapter maps our effort scale to its low/high/max values.
   "subq-savant-1.4": {

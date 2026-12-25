@@ -100,7 +100,11 @@ describe("NVIDIA NIM and SubQ", () => {
       modelChoices(models, credentials, true).find(([g]) => g === provider)?.[1];
     expect(group("nvidia", [])).toHaveLength(5);
     expect(group("nvidia", [])?.every((c) => !c.available)).toBe(true);
-    expect(group("subq", [])).toHaveLength(1);
+    expect(
+      group("subq", [])
+        ?.map((c) => c.model.id)
+        .sort(),
+    ).toEqual(["subq-savant-1.4", "subq-savant-1.5"]);
     expect(group("subq", [])?.every((c) => !c.available)).toBe(true);
     expect(group("nvidia", [{ id: "k1", provider: "nvidia" }])?.every((c) => c.available)).toBe(true);
     expect(group("subq", [{ id: "k2", provider: "subq" }])?.every((c) => c.available)).toBe(true);
@@ -234,4 +238,35 @@ describe("what an agent on a key thinks with, by name", () => {
     expect(apiModelName(t, "claude-sonnet-5-5", "Sonnet 5.5", "anthropic")).toBe("Sonnet 5.5");
     expect(apiModelName(t, "my-model", undefined, undefined)).toBe("my-model");
   });
+});
+
+test("SubQ access follows the active workspace key, with the catalog as a fallback when the list fails", () => {
+  const model = {
+    id: "subq-savant-1.5",
+    label: "SubQ Savant 1.5",
+    provider: "subq",
+    inputUsdPerMTok: 0.05,
+    outputUsdPerMTok: 0.25,
+    keyAccess: { early: true, regular: false },
+  };
+  const choice = (id: string) => modelChoices([model], [{ id, provider: "subq" }], false)[0]?.[1][0];
+  expect(choice("regular")).toMatchObject({ available: false, blocked: true });
+  expect(choice("early")?.available).toBe(true);
+  expect(choice("unknown")?.available).toBe(true);
+  const keys = [
+    { id: "regular", provider: "subq", isDefault: true },
+    { id: "early", provider: "subq", usedBy: [{ id: "ada", name: "Ada" }] },
+  ];
+  expect(modelChoices([model], keys, false)[0]?.[1][0]?.available).toBe(false);
+  expect(modelChoices([model], keys, false, "ada")[0]?.[1][0]?.available).toBe(true);
+  expect(
+    modelChoices(
+      [model],
+      [
+        { id: "early", provider: "subq", revokedAt: "yesterday" },
+        { id: "regular", provider: "subq" },
+      ],
+      false,
+    )[0]?.[1][0]?.available,
+  ).toBe(false);
 });

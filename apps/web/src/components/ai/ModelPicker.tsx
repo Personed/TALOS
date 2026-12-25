@@ -248,7 +248,12 @@ export function usePicker(agent: Agent, view: AgentBrain, target?: BrainTarget) 
   const credentials = useCredentials(org.id, can(org, "manage_credentials"));
   const platform = usePlatformKey(org.id);
   const all = models.data?.models ?? [];
-  const choices = modelChoices(all, credentials.data ?? view.keys ?? [], platform.data ?? false);
+  const choices = modelChoices(
+    all,
+    credentials.data ?? view.keys ?? [],
+    platform.data ?? false,
+    target ? undefined : agent.id,
+  );
   const apiModel = target?.apiModel ?? agent.model;
   const maker = target ? (target.thinks?.mark ?? undefined) : agent.brain?.maker;
   const tiles = modelPickerTiles(t, view, agent.ownerUserId, choices, apiModel, all, maker).filter(
@@ -279,7 +284,7 @@ export function usePicker(agent: Agent, view: AgentBrain, target?: BrainTarget) 
   };
   /** True once saved. The card stays open: the model's effort is set next, right under it. */
   const pick = async (tile: PickerTile, account: PickerAccount | undefined, row: PickerModel) => {
-    if (busy || row.checked) return false;
+    if (busy || row.checked || row.disabled) return false;
     const before: PickerBefore = {
       brain: view.brain,
       account: view.account,
@@ -524,8 +529,8 @@ function PickerBody({
                 tabIndex={r.checked || (!hasChecked && i === 0) ? 0 : -1}
                 aria-selected={r.checked}
                 className="ac-menu__item mp__model"
-                data-refused={r.refused || undefined}
-                disabled={busy}
+                data-refused={r.refused || r.disabled || undefined}
+                disabled={busy || r.disabled}
                 onClick={() => void pick(r)}
               >
                 <span className="ac-menu__label">

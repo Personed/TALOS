@@ -1515,7 +1515,7 @@ export function useAddCredential(orgId: string, silent = false) {
     meta: { silent },
     mutationFn: (input: Parameters<ApiClient["agents"]["addCredential"]>[1]) => api.agents.addCredential(orgId, input),
     onSuccess: () => {
-      // An OpenRouter key brings its models into the pickers.
+      // New keys can change OpenRouter's catalog and access to SubQ models.
       void qc.invalidateQueries({ queryKey: keys.models });
       return qc.invalidateQueries({ queryKey: keys.credentials(orgId) });
     },
@@ -3810,7 +3810,10 @@ export function useRotateCredential(orgId: string, silent = false) {
   return useMutation({
     meta: { silent },
     mutationFn: ({ id, apiKey }: { id: string; apiKey: string }) => api.agents.rotateCredential(orgId, id, { apiKey }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: keys.credentials(orgId) }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: keys.models });
+      return qc.invalidateQueries({ queryKey: keys.credentials(orgId) });
+    },
   });
 }
 
@@ -3822,6 +3825,7 @@ export function useRemoveCredential(orgId: string) {
       api.agents.removeCredential(orgId, id, purge, release),
     // `aiStatus` lives under `credentials`; the agents that used it have no key of their own now.
     onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: keys.models });
       void qc.invalidateQueries({ queryKey: keys.agents(orgId) });
       void qc.invalidateQueries({ queryKey: keys.agentPages(orgId) });
       return qc.invalidateQueries({ queryKey: keys.credentials(orgId) });

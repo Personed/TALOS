@@ -2102,6 +2102,7 @@ export const enBoot = {
       ownSignIn: "This computer's account",
       apiKey: "{{provider}} with an API key",
       refused: "Refused for this key",
+      noAccess: "No access with this key",
       textOnly: "Reads text only",
       search: "Search models",
       account: "Account",

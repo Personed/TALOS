@@ -277,3 +277,72 @@ test("the same key saved again comes back as the saved one; copies made before l
   expect((await removed.json()) as object).toEqual({ removed: 1 });
   expect((await list()).map((k) => k.id)).toEqual([kept?.id ?? ""]);
 });
+
+test("Savant access is scoped to live workspace keys, cached, and refreshed without a completion", async () => {
+  const requests: { auth: string | null; method: string; redirect?: string }[] = [];
+  let reply = () =>
+    Response.json({ data: [{ id: "subq-savant-1.4" }, { id: "subq-savant-latest" }, { id: "subq-snap-1.3" }] });
+  t = await createTestServer({
+    env: { ALLOW_SIGNUP: "true" },
+    http: (async (url: string | Request | URL, init?: RequestInit) => {
+      if (String(url) !== "https://api.subq.ai/v1/models") return new Response("", { status: 503 });
+      requests.push({
+        auth: new Headers(init?.headers).get("authorization"),
+        method: init?.method ?? "GET",
+        redirect: init?.redirect,
+      });
+      return reply();
+    }) as typeof fetch,
+  });
+  const owner = browser(t);
+  await signUp(owner, "owner@example.com");
+  const { orgId } = await seedOrg(owner);
+  const base = `/api/app/organizations/${orgId}`;
+  const list = async (path = "/api/app/models", as = owner) => {
+    const resp = await as(path, path.endsWith("/refresh") ? { json: {} } : undefined);
+    expect(resp.status).toBe(200);
+    const body = await resp.text();
+    expect(body).not.toContain("subq-fake-secret");
+    const rows = JSON.parse(body) as {
+      models: { id: string; provider: string; available?: boolean; keyAccess?: Record<string, boolean> }[];
+    };
+    return rows.models.filter((m) => m.provider === "subq").sort((a, b) => a.id.localeCompare(b.id));
+  };
+  expect((await list()).map((m) => m.id)).toEqual(["subq-savant-1.4", "subq-savant-1.5"]);
+  expect(requests).toHaveLength(0);
+  const create = await owner(`${base}/credentials`, {
+    json: { provider: "subq", label: "SubQ", apiKey: "subq-fake-secret-1234567890" },
+  });
+  expect(create.status).toBe(201);
+  const { id } = (await create.json()) as { id: string };
+  const refresh = "/api/app/models/refresh";
+  const first = await list();
+  expect(first).toMatchObject([{ keyAccess: { [id]: true } }, { keyAccess: { [id]: false } }]);
+  expect((await list(`${base}/models`)).map((m) => m.available)).toEqual([true, false]);
+  expect(requests).toEqual([{ auth: "Bearer subq-fake-secret-1234567890", method: "GET", redirect: "error" }]);
+  const other = browser(t);
+  await signUp(other, "other@example.com");
+  expect((await list("/api/app/models", other)).every((m) => !m.keyAccess)).toBe(true);
+  expect(requests).toHaveLength(1);
+  reply = () => new Response("", { status: 503 });
+  expect(await list(refresh)).toEqual(first);
+  reply = () => Response.json({ data: [{ name: "broken" }] });
+  expect(await list(refresh)).toEqual(first);
+  reply = () =>
+    Response.json({ data: [{ id: "subq-savant-1.5" }, { id: "subq-savant-1.5" }, { id: "subq-savant-1.4" }] });
+  expect((await list(refresh))[1]?.keyAccess).toEqual({ [id]: true });
+  expect((await list(`${base}/models`)).map((m) => m.available)).toEqual([true, true]);
+  expect(requests).toHaveLength(4);
+  // Rotation keeps the credential id, but invalidates its previous entitlements.
+  const rotate = await owner(`${base}/credentials/${id}/rotate`, { json: { apiKey: "subq-fake-secret-rotated-6789" } });
+  expect(rotate.status).toBe(200);
+  reply = () => Response.json({ data: [{ id: "subq-savant-1.4" }] });
+  const [left, right] = await Promise.all([list(), list()]);
+  expect(left).toEqual(first);
+  expect(right).toEqual(first);
+  expect(requests).toHaveLength(5);
+  expect(requests.at(-1)?.auth).toBe("Bearer subq-fake-secret-rotated-6789");
+  expect((await owner(`${base}/credentials/${id}`, { method: "DELETE" })).status).toBe(204);
+  expect((await list()).every((m) => !m.keyAccess)).toBe(true);
+  expect(requests).toHaveLength(5);
+});

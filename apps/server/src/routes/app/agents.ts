@@ -587,11 +587,19 @@ export function agentRoutes(deps: AppDeps) {
   app.use("/models/*", requireSession(deps.auth));
 
   /** What `GET /models` answers, and "Atualizar modelos" after it read the lists again. */
-  const modelsView = async (userId: string) => ({
+  const modelsView = async (userId: string, refresh = false) => ({
     defaultModel: NEW_AGENT_DEFAULTS.model,
     planModels: learnedPlanModels(),
-    models: (await pickerModels(db, await endpointOrgsOf(db, userId))).map(([id, m]) => ({
+    models: (
+      await pickerModels(db, await endpointOrgsOf(db, userId), {
+        userId,
+        keyWrappers,
+        fetch: deps.extras?.http,
+        refresh,
+      })
+    ).map(([id, m]) => ({
       id,
+      ...(m.keyAccess ? { keyAccess: m.keyAccess } : {}),
       label: m.label,
       provider: m.provider,
       contextWindow: contextWindowOf(id),
@@ -637,7 +645,7 @@ export function agentRoutes(deps: AppDeps) {
       security,
       summary: "Read the model lists again now",
       description:
-        "\"Atualizar modelos\" (docs/adr/doug-0150-youtube-cards.md §5): the coding plans' public lists and OpenRouter's (while a workspace on this server uses it) read now instead of at their hour, then the same answer as `GET /models`. A list that doesn't answer keeps what it said. 429 past a few a minute per person.",
+        "\"Atualizar modelos\" (docs/adr/doug-0150-youtube-cards.md §5): the coding plans' public lists, OpenRouter's (while in use), and access to cataloged Savant models on the signed-in person's workspace SubQ keys, then the same answer as `GET /models`. A list that doesn't answer keeps what it said. 429 past a few a minute per person.",
       responses: {
         200: json(
           z.object({
@@ -656,7 +664,7 @@ export function agentRoutes(deps: AppDeps) {
         return apiError(c, 429, "rate_limited", "Slow down");
       }
       await refreshModelLists(db, deps.extras?.http);
-      return c.json(await modelsView(userId), 200);
+      return c.json(await modelsView(userId, true), 200);
     },
   );
 

@@ -1123,6 +1123,7 @@ export type JoinApproval =
 
 export interface Credential {
   id: string;
+  isDefault?: boolean;
   /** "anthropic", "openai", …, "custom" (a workspace's own endpoint). */
   provider: string;
   label: string;
@@ -1890,6 +1891,8 @@ export interface Model {
   endpoint?: { credentialId: string; name: string };
   /** No prices known: its calls cost 0, so a budget can't count money for it. */
   unpriced?: boolean;
+  /** SubQ availability by workspace credential id. An absent key has no confirmed list. */
+  keyAccess?: Record<string, boolean>;
 }
 
 export interface AgentUsage {

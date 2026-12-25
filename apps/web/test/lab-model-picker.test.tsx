@@ -390,3 +390,36 @@ test("the pill says the model beside the logo, never the AI twice", () => {
   expect(pillWords("Claude · Opus 5.5", null, "Automático")).toBe("Claude/Opus 5.5");
   expect(pillWords("GPT-5", "OpenAI", "Automático")).toBe("GPT-5");
 });
+
+test("the SubQ tile shows Savant 1.5, explains missing access and saves the exact id when granted", async () => {
+  for (const granted of [false, true]) {
+    const seed = labState();
+    seed.credentials.push({
+      id: "subq-key",
+      provider: "subq",
+      label: "SubQ",
+      keyHint: "test",
+      createdAt: new Date().toISOString(),
+      revokedAt: null,
+    });
+    seed.extraModels = ["1.4", "1.5"].map((v) => ({
+      id: `subq-savant-${v}`,
+      label: `SubQ Savant ${v}`,
+      provider: "subq",
+      inputUsdPerMTok: 0.05,
+      outputUsdPerMTok: 0.25,
+      keyAccess: { "subq-key": v === "1.4" || granted },
+    }));
+    const { panel, state } = await openPicker(seed);
+    const ui = within(panel);
+    await click(ui.getByRole("tab", { name: /SubQ/ }));
+    const row = ui.getByRole("option", { name: /SubQ Savant 1.5/ }) as HTMLButtonElement;
+    expect(row.disabled).toBe(!granted);
+    expect((ui.getByRole("option", { name: /SubQ Savant 1.4/ }) as HTMLButtonElement).disabled).toBe(false);
+    if (!granted) expect(row.textContent).toContain("Sem acesso nesta chave");
+    await click(row);
+    const updates = state.calls.filter((c) => c.method === "agents.update").map((c) => c.args);
+    expect(updates).toEqual(granted ? [[ORG_ID, ADA_ID, { model: "subq-savant-1.5" }]] : []);
+    cleanup();
+  }
+});

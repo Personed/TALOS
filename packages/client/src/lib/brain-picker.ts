@@ -572,6 +572,8 @@ export interface PickerModel {
   auto: boolean;
   /** The agent runs it now (on this tile and account). */
   checked: boolean;
+  /** Listed for clarity, unavailable for this API key. */
+  disabled?: boolean;
   /** The plan refused it for this key (switched off there, its region): dimmed, still pickable to ask again. */
   refused: boolean;
   /** It reads text only. */
@@ -663,7 +665,7 @@ export function modelPickerTiles(
       ? ((isAuto(apiModel) ? activeMaker : undefined) ?? apiProviderOf(apiModel, models))
       : undefined;
   const keys = api.flatMap(([provider, list]): PickerTile[] =>
-    list.some((c) => c.available) || provider === currentProvider
+    list.some((c) => c.available || c.blocked) || provider === currentProvider
       ? [
           {
             key: `api:${provider}`,
@@ -710,10 +712,11 @@ export function modelPickerModels(
         textOnly: false,
       },
       ...list
-        .filter((c) => c.available || (tile.current && c.model.id === apiModel))
-        .map(({ model: m }) => ({
+        .filter((c) => c.available || c.blocked || (tile.current && c.model.id === apiModel))
+        .map(({ model: m, blocked }) => ({
           value: m.id,
-          label: m.label,
+          label: blocked ? `${m.label} · ${t("brain.picker.noAccess")}` : m.label,
+          ...(blocked ? { disabled: true } : {}),
           sub: modelDescription(t, locale, m),
           auto: false,
           checked: tile.current && m.id === apiModel,

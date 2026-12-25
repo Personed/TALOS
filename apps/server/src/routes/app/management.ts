@@ -1679,20 +1679,30 @@ export function managementRoutes(deps: AppDeps) {
       const usable = (p: string) => Boolean(access.get(p)?.own || access.get(p)?.platform);
       return c.json(
         {
-          models: (await pickerModels(db, [orgId])).map(([id, m]) => ({
-            id,
-            label: m.label,
-            provider: m.provider,
-            contextWindow: contextWindowOf(id),
-            available: usable(m.provider),
-            recommended: usable(m.provider) && m.recommended === true,
-            cheap: m.cheap === true,
-            inputUsdPerMTok: pricesAt(m).input / 1000,
-            outputUsdPerMTok: pricesAt(m).output / 1000,
-            ...(m.pick !== undefined ? { pick: m.pick } : {}),
-            ...(m.tier ? { tier: m.tier } : {}),
-            ...pickerEndpoint(id, m),
-          })),
+          models: (
+            await pickerModels(db, [orgId], {
+              orgId,
+              userId: c.get("user").id,
+              keyWrappers: [adapters.keyWrapper, ...adapters.legacyKeyWrappers],
+              fetch: deps.extras?.http,
+            })
+          ).map(([id, m]) => {
+            const available = usable(m.provider) && (!m.keyAccess || Object.values(m.keyAccess).some(Boolean));
+            return {
+              id,
+              label: m.label,
+              provider: m.provider,
+              contextWindow: contextWindowOf(id),
+              available,
+              recommended: available && m.recommended === true,
+              cheap: m.cheap === true,
+              inputUsdPerMTok: pricesAt(m).input / 1000,
+              outputUsdPerMTok: pricesAt(m).output / 1000,
+              ...(m.pick !== undefined ? { pick: m.pick } : {}),
+              ...(m.tier ? { tier: m.tier } : {}),
+              ...pickerEndpoint(id, m),
+            };
+          }),
           providers: providerIds.map((id) => ({
             id,
             label: (PROVIDERS as Record<string, { label: string }>)[id]?.label ?? id,
