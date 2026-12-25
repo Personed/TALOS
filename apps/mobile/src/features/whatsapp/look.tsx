@@ -270,7 +270,8 @@ export function WaTicks({
   failed?: string;
 }) {
   if (status === "received") return null;
-  if (status === "failed") return <WaGlyph name="failed" size={14} color={failed} weight={2} />;
+  if (status === "failed" || status === "uncertain")
+    return <WaGlyph name="failed" size={14} color={failed} weight={2} />;
   if (status === "sending") return <WaGlyph name="clock" size={14} color={color} weight={1.8} />;
   const two = status !== "sent";
   return (

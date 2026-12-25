@@ -176,7 +176,13 @@ function SharedNumberBar({ orgId, account, manage }: { orgId: string; account: W
 
 /** Delivery icon for an outgoing message or chat-list preview. */
 const tickIconOf = (status: WhatsAppMessageStatus) =>
-  status === "failed" ? "alert" : status === "sending" ? "clock" : status === "sent" ? "check" : "checks";
+  status === "failed" || status === "uncertain"
+    ? "alert"
+    : status === "sending"
+      ? "clock"
+      : status === "sent"
+        ? "check"
+        : "checks";
 
 /** Builds a lightweight quote preview from an existing message for optimistic reply bubbles. */
 const quoteOfMessage = (m: WhatsAppMessage): WhatsAppQuote => ({
@@ -670,7 +676,7 @@ function Bubble({
 }) {
   const { i18n } = useTranslation();
   const file = message.kind !== "text" && message.kind in KIND_ICONS;
-  const failed = message.status === "failed";
+  const failed = message.status === "failed" || message.status === "uncertain";
   const tickStatus = message.local === "pending" ? "sending" : message.status;
   const tick = message.fromMe ? w.tick[tickStatus] : "";
   const words = Boolean(message.body) && !saidByCard(message);
@@ -725,9 +731,9 @@ function Bubble({
         {words && <BubbleText text={message.body} room={timeOnLine} />}
         {failed && (
           <div className="wa-msg__failed" role="alert">
-            <span className="wa-msg__failed-text">
+            <span className="wa-msg__failed-text ac-iconline">
               <Icon name="alert" size={14} />
-              <span>{message.errorText || w.message.failed}</span>
+              <span>{message.status === "uncertain" ? w.tick.uncertain : message.errorText || w.message.failed}</span>
             </span>
             {(onRetry || onDismiss) && (
               <span className="wa-msg__failed-actions">
@@ -966,7 +972,7 @@ function Conversation({
         })
         .then(
           (res) => {
-            if (res?.failed) toast.show(res.error || w.message.failed, "error");
+            if (res?.failed) toast.show(res.uncertain ? w.tick.uncertain : res.error || w.message.failed, "error");
           },
           (e) => toast.show(say(e), "error"),
         );
@@ -1388,7 +1394,11 @@ function Conversation({
                           ? () =>
                               void retryLocal(chatId, message.id).then(
                                 (res) => {
-                                  if (res?.failed) toast.show(res.error || w.message.failed, "error");
+                                  if (res?.failed)
+                                    toast.show(
+                                      res.uncertain ? w.tick.uncertain : res.error || w.message.failed,
+                                      "error",
+                                    );
                                 },
                                 (e) => toast.show(say(e), "error"),
                               )
@@ -1396,7 +1406,9 @@ function Conversation({
                             ? () => retryMessage.mutate(message.id, { onError: (e) => toast.show(say(e), "error") })
                             : undefined
                       }
-                      onDismiss={localFailed ? () => dismissLocal(chatId, message.id) : undefined}
+                      onDismiss={
+                        local && message.local === "failed" ? () => dismissLocal(chatId, message.id) : undefined
+                      }
                       retrying={!local && retryMessage.isPending && retryMessage.variables === message.id}
                       onTranscribe={
                         canTranscribe && message.kind === "audio" && message.file && !message.body

@@ -1,5 +1,6 @@
 import type { InfiniteData, QueryClient } from "@tanstack/react-query";
 import type { ApiClient } from "../api/client";
+import { ApiError } from "../api/http";
 import { keys, ME_HASH } from "../api/keys";
 import { newClientId } from "../api/queries";
 import type { Me } from "../api/types";
@@ -403,7 +404,7 @@ async function drainLane(qc: QueryClient, store: WhatsAppSendStore, lane: ChatSe
             ...entry.message,
             ...(res.messageId ? { id: res.messageId } : {}),
             local: res.messageId ? undefined : "failed",
-            status: "failed",
+            status: res.uncertain ? "uncertain" : "failed",
             errorText: res.error ?? null,
           };
         } else {
@@ -427,15 +428,24 @@ async function drainLane(qc: QueryClient, store: WhatsAppSendStore, lane: ChatSe
           task.reject(error);
           return;
         }
+        // A disconnected POST can still have reached WhatsApp. Refresh the chat and let the person
+        // dismiss the local warning, but only offer a fresh POST on an explicit refusal.
+        const refused =
+          error instanceof ApiError &&
+          error.status >= 400 &&
+          error.status < 500 &&
+          error.status !== 408 &&
+          error.status !== 499;
         entry.phase = "failed";
         entry.serverFailed = false;
         entry.message = {
           ...entry.message,
           local: "failed",
-          status: "failed",
-          errorText: errorMessageOf(error, formatError),
+          status: refused ? "failed" : "uncertain",
+          errorText: refused ? errorMessageOf(error, formatError) : null,
         };
         syncLaneCaches(qc, store, lane);
+        if (!refused) invalidateWhatsAppChatSend(qc, lane.orgId, lane.accountId, lane.chatId);
         task.reject(error);
       }
     }
@@ -519,7 +529,11 @@ export function retryLocalWhatsAppSend(
   const lane = store?.lanes.get(laneKey(orgId, accountId, chatId));
   if (!store || !lane) return Promise.resolve(undefined);
   const idx = lane.entries.findIndex(
-    (e) => (e.localId === localId || e.clientId === localId) && e.phase === "failed" && !e.serverFailed,
+    (e) =>
+      (e.localId === localId || e.clientId === localId) &&
+      e.phase === "failed" &&
+      e.message.status === "failed" &&
+      !e.serverFailed,
   );
   if (idx === -1) return Promise.resolve(undefined);
   const [entry] = lane.entries.splice(idx, 1) as [LocalWhatsAppEntry];

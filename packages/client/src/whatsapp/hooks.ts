@@ -688,7 +688,7 @@ export function useSendWhatsAppSuggestion(orgId: string, accountId: string) {
       keepFailed?: boolean;
     }) => whatsappMethod(api, "sendSuggestion")(orgId, accountId, chatId, input),
     meta: { silent: true },
-    onSuccess: () => void refresh(),
+    onSettled: () => void refresh(),
   });
 }
 
@@ -769,8 +769,8 @@ export function useRetryWhatsAppMessage(orgId: string, accountId: string) {
     meta: { silent: true },
     onSuccess: (res) => {
       clearServerWhatsAppEntry(qc, orgId, accountId, res.chatId, res.id);
-      void refresh();
     },
+    onSettled: () => void refresh(),
   });
 }
 

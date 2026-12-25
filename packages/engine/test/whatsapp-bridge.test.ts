@@ -355,6 +355,101 @@ describe("the bridge: the agent in the workspace reads and writes WhatsApp", () 
     ]);
   });
 
+  test.each([0, 408, 502, 504])(
+    "a lost acknowledgement after partial delivery (%i) cannot duplicate a text",
+    async (status) => {
+      f = await setup({ reply });
+      const { account, deps, gateway, hears } = await number();
+      const { chatId, messageId } = await hears("quanto custa?");
+      const suggestionId = Bun.randomUUIDv7();
+      const messages = ["O total é R$ 950.", "Posso enviar os detalhes."];
+      await f.db
+        .update(schema.whatsappChats)
+        .set({
+          suggestion: {
+            id: suggestionId,
+            agentId: f.agent.id,
+            messages,
+            forMessageId: messageId,
+            action: "reply",
+            note: "",
+            createdAt: new Date().toISOString(),
+          },
+        })
+        .where(eq(schema.whatsappChats.id, chatId));
+      const original = gateway.sendText;
+      let attempt = 0;
+      gateway.sendText = async (token, input) => {
+        const result = await original(token, input);
+        if (++attempt === 2) throw new WhatsAppGatewayError(status, "lost acknowledgement");
+        return result;
+      };
+      const result = await sendWhatsAppSuggestion(deps, f.owner.id, f.org.id, account.id, chatId, {
+        suggestionId,
+        keepFailed: true,
+      });
+      const accepted = () => gateway.calls.filter((c) => c.op === "send").map((c) => c.text);
+      expect(accepted()).toEqual(messages);
+      const uncertainId = result.messageIds[1];
+      if (!uncertainId) throw new Error("Missing unconfirmed message");
+      await expect(retryWhatsAppMessage(deps, f.owner.id, f.org.id, account.id, uncertainId)).rejects.toMatchObject({
+        code: "whatsapp.delivery_uncertain",
+      });
+      await expect(
+        sendWhatsAppSuggestion(deps, f.owner.id, f.org.id, account.id, chatId, { suggestionId }),
+      ).rejects.toThrow();
+      expect(accepted()).toEqual(messages);
+    },
+  );
+
+  test("only the untouched tail is eligible for retry after a lost acknowledgement", async () => {
+    f = await setup({ reply });
+    const { account, deps, gateway, hears } = await number();
+    const { chatId } = await hears("quanto custa?");
+    const original = gateway.sendText;
+    gateway.sendText = async (token, input) => {
+      await original(token, input);
+      gateway.sendText = original;
+      throw new WhatsAppGatewayError(500, "lost acknowledgement");
+    };
+    const result = await sendWhatsAppSuggestion(deps, f.owner.id, f.org.id, account.id, chatId, {
+      messages: ["Primeira.", "Segunda."],
+      keepFailed: true,
+    });
+    expect(result).toMatchObject({ sentCount: 0, uncertain: true });
+    const [uncertain, untouched] = result.messageIds;
+    if (!uncertain || !untouched) throw new Error("Missing partial result");
+    await expect(retryWhatsAppMessage(deps, f.owner.id, f.org.id, account.id, uncertain)).rejects.toMatchObject({
+      code: "whatsapp.delivery_uncertain",
+    });
+    await retryWhatsAppMessage(deps, f.owner.id, f.org.id, account.id, untouched);
+    expect(gateway.calls.filter((c) => c.op === "send").map((c) => c.text)).toEqual(["Primeira.", "Segunda."]);
+  });
+
+  test("a retry that loses its acknowledgement cannot be retried again", async () => {
+    f = await setup({ reply });
+    const { account, deps, gateway, hears } = await number();
+    const { chatId } = await hears("quanto custa?");
+    const original = gateway.sendText;
+    gateway.sendText = async () => {
+      throw new WhatsAppGatewayError(400, "message refused");
+    };
+    const result = await sendWhatsAppSuggestion(deps, f.owner.id, f.org.id, account.id, chatId, {
+      messages: ["O total é R$ 950."],
+      keepFailed: true,
+    });
+    const failedId = result.messageIds[0];
+    if (!failedId) throw new Error("Missing failed message");
+    gateway.sendText = async (token, input) => {
+      await original(token, input);
+      throw new WhatsAppGatewayError(0, "lost acknowledgement");
+    };
+    const retry = () => retryWhatsAppMessage(deps, f.owner.id, f.org.id, account.id, failedId);
+    await Promise.allSettled([retry(), retry()]);
+    await expect(retry()).rejects.toMatchObject({ code: "whatsapp.delivery_uncertain" });
+    expect(gateway.calls.filter((c) => c.op === "send")).toHaveLength(1);
+  });
+
   test("a definite refusal after partial legacy delivery retries only the undelivered text", async () => {
     f = await setup({ reply });
     const { account, deps, gateway, hears } = await number();

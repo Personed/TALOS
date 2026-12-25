@@ -266,8 +266,8 @@ export const whatsappMessages = pgTable(
     media: jsonb().$type<{ mimeType: string; fileName: string | null; seconds: number | null }>(),
     /** A file's message as WhatsApp carries it: what the gateway needs back to fetch the file. */
     raw: jsonb(),
-    /** Ours: `sent`, `delivered`, `read`, or `failed` when it never left. Theirs: `received`. */
-    status: text().$type<"received" | "sent" | "delivered" | "read" | "failed">().notNull(),
+    /** Ours: `sent`, `delivered`, `read`, `failed` when it never left, or `uncertain` without acknowledgement. Theirs: `received`. */
+    status: text().$type<"received" | "sent" | "delivered" | "read" | "failed" | "uncertain">().notNull(),
     /** Why a `failed` one did not leave, as the provider told it. */
     errorText: text(),
     /** Who wrote it in our app; null when it came from the phone or from outside. */

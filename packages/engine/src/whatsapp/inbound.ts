@@ -308,7 +308,11 @@ export async function storeWhatsAppMessage(
   db: Database,
   account: Pick<WhatsAppAccountRow, "id" | "orgId">,
   message: WhatsAppMessage,
-  by: { userId?: string | null; agentId?: string | null } = {},
+  by: {
+    userId?: string | null;
+    agentId?: string | null;
+    failure?: { status: "failed" | "uncertain"; errorText: string | null };
+  } = {},
 ) {
   // The other side's name: in a one-to-one chat, what their phone says when they write; a group's, its own.
   const name = message.group ? message.groupName : message.fromMe ? "" : message.senderName;
@@ -331,6 +335,7 @@ export async function storeWhatsAppMessage(
       media: message.media,
       raw: message.raw,
       status: message.fromMe ? "sent" : "received",
+      ...by.failure,
       sentByUserId: by.userId ?? null,
       sentByAgentId: by.agentId ?? null,
       at: message.at,

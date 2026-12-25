@@ -49,3 +49,16 @@ while a person decides when and how to send it.
 - Existing numbers default to `agent_mode = 'auto'` via `EXTRA_COLUMNS`, preserving backwards compatibility.
 - Workspace routines can proactively triage WhatsApp conversations and prepare reviewable reply drafts using
   `whatsapp_suggest`.
+
+## Addendum 2026-12-25 — text delivery without acknowledgement
+
+A timeout, a server error or a missing WhatsApp message id can follow acceptance. Keep such a text as
+`uncertain` and ask the operator to check WhatsApp. Only a definite refusal or a part never attempted
+can be offered for retry. In a sequence the confirmed prefix stays sent and the unconfirmed part is
+kept separate from the untouched tail. A reviewed draft can be restored only on a definite refusal
+and still requires the same source, account and human confirmation.
+
+A retry claims the existing row before contacting the gateway. A worker restart or concurrent request
+cannot make a possibly accepted text eligible again. Matching by body or timestamp could suppress
+intentional repetitions, so only provider ids identify a confirmed message. If the client loses the
+HTTP response, it refreshes the conversation and shows a local warning without offering another POST.

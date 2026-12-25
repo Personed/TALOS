@@ -10,6 +10,7 @@ import type {
   WhatsAppSendInput,
   WhatsAppSendResult,
 } from "@talos/client";
+import { ApiError } from "@talos/client";
 import { act, cleanup, fireEvent, within } from "@testing-library/react";
 import { createFakeApi, ORG_ID, seedState } from "./fake-api";
 import { renderApp, settle } from "./render";
@@ -139,7 +140,11 @@ async function openWhatsApp(options: { manualSend?: boolean } = {}) {
   const retryCalls: string[] = [];
   let seq = 500;
 
-  const commitServerMessage = (chatId: string, input: WhatsAppSendInput, failed?: { error: string }) => {
+  const commitServerMessage = (
+    chatId: string,
+    input: WhatsAppSendInput,
+    failed?: { error?: string; uncertain?: boolean },
+  ) => {
     const serverId = id(++seq);
     const created: WhatsAppMessage = {
       id: serverId,
@@ -152,7 +157,7 @@ async function openWhatsApp(options: { manualSend?: boolean } = {}) {
       replyToId: input.replyToId ?? null,
       media: null,
       file: false,
-      status: failed ? "failed" : "sent",
+      status: failed?.uncertain ? "uncertain" : failed ? "failed" : "sent",
       errorText: failed?.error ?? null,
       sentByUserId: meId,
       sentByAgentId: null,
@@ -350,16 +355,16 @@ describe("WhatsApp optimistic send queue and composer isolation", () => {
     expect(optimistic.querySelector(".wa-bubble__reply")?.textContent).toContain("oi, tudo bem?");
   });
 
-  test("network-failed local bubble retries via local send (never retryMessage) and supports dismiss", async () => {
+  test("refused local bubble retries via local send (never retryMessage) and supports dismiss", async () => {
     const app = await openWhatsApp();
 
     await type(composer(), "vai falhar");
     await pressEnter(composer());
     expect(app.pendingSends).toHaveLength(1);
 
-    // Reject first attempt (HTTP/network error — no server row).
+    // Reject first attempt (HTTP refusal, no server row).
     await act(async () => {
-      app.pendingSends[0]?.d.reject(new Error("Sem conexão"));
+      app.pendingSends[0]?.d.reject(new ApiError(429, "rate_limited", "Aguarde"));
       await settle(10);
     });
 
@@ -394,6 +399,24 @@ describe("WhatsApp optimistic send queue and composer isolation", () => {
     const toDismiss = bubbles()[2] as HTMLElement;
     await click(within(toDismiss).getByRole("button", { name: "Remover" }));
     expect(bubbleTexts()).toEqual(["oi, tudo bem?", "vai falhar"]);
+  });
+
+  test("an unconfirmed text warns the operator without offering another send", async () => {
+    const app = await openWhatsApp();
+    await type(composer(), "olá");
+    await pressEnter(composer());
+    const send = app.pendingSends[0] as PendingSend;
+    const messageId = app.commitServerMessage(CHAT_A, send.input, { uncertain: true });
+    await act(async () => {
+      send.d.resolve({ chatId: CHAT_A, failed: true, uncertain: true, messageId });
+      await settle(10);
+    });
+    const bubble = bubbles()[1] as HTMLElement;
+    expect(bubble.dataset.msgId).toBe(messageId);
+    expect(within(bubble).getByRole("alert").textContent).toContain("Confira no WhatsApp");
+    expect(within(bubble).queryByRole("button", { name: "Tentar novamente" })).toBeNull();
+    expect(app.pendingSends).toHaveLength(1);
+    expect(app.retryCalls).toHaveLength(0);
   });
 
   test("server keepFailed bubble transitions to serverId and retries via retryMessage", async () => {

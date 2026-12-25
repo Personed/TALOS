@@ -1,5 +1,5 @@
 import { bareJid, type WhatsAppMessage } from "@talos/adapters";
-import { and, desc, eq, gt, inArray, isNotNull, isNull, lte, ne, schema, sql } from "@talos/db";
+import { and, desc, eq, gt, inArray, isNotNull, isNull, lte, notInArray, schema, sql } from "@talos/db";
 import { type AnswerCard, answerCardsAsText } from "@talos/ui/answer/cards";
 import { getAgent } from "../agents";
 import type { ArtifactDeps } from "../artifacts";
@@ -199,7 +199,9 @@ export async function runGroupAutopilot(
   const rows = await deps.db
     .select()
     .from(messages)
-    .where(and(eq(messages.chatId, chat.id), lte(messages.at, upTo), ne(messages.status, "failed")))
+    .where(
+      and(eq(messages.chatId, chat.id), lte(messages.at, upTo), notInArray(messages.status, ["failed", "uncertain"])),
+    )
     .orderBy(desc(messages.at), desc(messages.createdAt))
     .limit(GROUP_TRANSCRIPT_LINES * 2);
   const members = new Map<string, string | null>();
