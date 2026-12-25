@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { createHmac } from "node:crypto";
-import { createFakeWhatsAppGateway } from "@talos/adapters";
+import { createFakeWhatsAppGateway, WhatsAppGatewayError } from "@talos/adapters";
 import { and, eq, schema } from "@talos/db";
 import { createLocalKeyWrapper, sendWhatsAppVoiceText } from "@talos/engine";
 import {
@@ -558,13 +558,44 @@ describe("beside a conversation", () => {
     expect((await n.chats())[0]?.awaitingReply).toBe(false);
   });
 
+  test("an unconfirmed text is visible but retry is refused even through the API", async () => {
+    const f = await start();
+    const n = await number(f);
+    await n.hears("oi");
+    const chatId = (await n.chats())[0]?.id ?? "";
+    if (!f.gateway) throw new Error("Missing gateway");
+    const original = f.gateway.sendText;
+    f.gateway.sendText = async (token, input) => {
+      await original(token, input);
+      throw new WhatsAppGatewayError(502, "missing message id");
+    };
+    const res = await f.api(`${n.base}/messages`, { json: { chatId, text: "olá", keepFailed: true } });
+    expect(res.status).toBe(201);
+    const result = (await res.json()) as { messageId: string };
+    expect(result).toMatchObject({ uncertain: true, failed: true });
+    expect((await n.messages(chatId))[0]).toMatchObject({ id: result.messageId, status: "uncertain", body: "olá" });
+    const retry = await f.api(`${n.base}/messages/${result.messageId}/retry`, { json: {} });
+    expect(retry.status).toBe(409);
+    expect(await retry.json()).toMatchObject({ error: { code: "whatsapp.delivery_uncertain" } });
+    expect(n.sends()).toEqual(["olá"]);
+  });
+
   test("a text that doesn't leave is kept as failed, and tried again", async () => {
     const f = await start();
     const n = await number(f);
     await n.hears("oi");
     const id = (await n.chats())[0]?.id ?? "";
+    const gateway = f.gateway;
+    if (!gateway) throw new Error("Missing gateway");
+    const original = gateway.sendText;
+    const refuse = (reason: string) => {
+      gateway.sendText = async () => {
+        gateway.sendText = original;
+        throw new WhatsAppGatewayError(400, reason);
+      };
+    };
     const send = (over: object) => {
-      if (f.gateway) f.gateway.failNext = "no active session";
+      refuse("no active session");
       return f.api(`${n.base}/messages`, { json: { chatId: id, text: "olá", ...over } });
     };
     expect((await send({})).status).toBe(502);
@@ -576,7 +607,7 @@ describe("beside a conversation", () => {
     expect((await n.messages(id))[0]).toMatchObject({ id: messageId, status: "failed", body: "olá" });
 
     const retry = () => f.api(`${n.base}/messages/${messageId}/retry`, { json: {} });
-    if (f.gateway) f.gateway.failNext = "still down";
+    refuse("still down");
     expect((await retry()).status).toBe(502);
     expect((await n.messages(id))[0]?.errorText).toContain("still down");
     // Pressed twice, it goes once.

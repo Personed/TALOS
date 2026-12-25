@@ -83,7 +83,7 @@ export function SuggestionCard({
       { chatId, suggestionId: suggestion.id, ...(canRetry ? { keepFailed: true } : {}) },
       {
         onSuccess: (res) => {
-          if (res.failed) toast.show(res.error || w.message.failed, "error");
+          if (res.failed) toast.show(res.uncertain ? w.tick.uncertain : res.error || w.message.failed, "error");
         },
         onError: handleSendError,
         onSettled: () => setSendMode(null),

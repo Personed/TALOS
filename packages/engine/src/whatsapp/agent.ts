@@ -9,7 +9,7 @@ import {
   ROUTE_TIMEOUT_MAX_MS,
   type WhatsAppMessage,
 } from "@talos/adapters";
-import { and, desc, eq, gt, inArray, isNotNull, isNull, ne, schema, sql } from "@talos/db";
+import { and, desc, eq, gt, inArray, isNotNull, isNull, notInArray, schema, sql } from "@talos/db";
 import { isAutoModel, modelProvider, ProviderError } from "@talos/providers";
 import { type Agent, getAgent } from "../agents";
 import type { ArtifactDeps } from "../artifacts";
@@ -1222,7 +1222,7 @@ export async function answerWhatsAppChat(
       })
       .from(messages)
       // What never left was never said to them.
-      .where(and(eq(messages.chatId, chat.id), ne(messages.status, "failed")))
+      .where(and(eq(messages.chatId, chat.id), notInArray(messages.status, ["failed", "uncertain"])))
       .orderBy(desc(messages.at), desc(messages.createdAt))
       .limit(WHATSAPP_AGENT_HISTORY)
       .then((rows) => rows.reverse().map((row) => whatsappLine(row, chat.group)));
@@ -1711,7 +1711,7 @@ async function loadCopilotBase(deps: Pick<WhatsAppDeps, "db">, account: WhatsApp
         senderJid: messages.senderJid,
       })
       .from(messages)
-      .where(and(eq(messages.chatId, chat.id), ne(messages.status, "failed")))
+      .where(and(eq(messages.chatId, chat.id), notInArray(messages.status, ["failed", "uncertain"])))
       .orderBy(desc(messages.at), desc(messages.createdAt))
       .limit(WHATSAPP_AGENT_HISTORY),
     deps.db
@@ -1967,7 +1967,7 @@ export async function suggestWhatsAppReply(
         and(
           eq(schema.whatsappMessages.chatId, chat.id),
           eq(schema.whatsappMessages.fromMe, false),
-          ne(schema.whatsappMessages.status, "failed"),
+          notInArray(schema.whatsappMessages.status, ["failed", "uncertain"]),
         ),
       )
       .orderBy(desc(schema.whatsappMessages.at), desc(schema.whatsappMessages.createdAt))

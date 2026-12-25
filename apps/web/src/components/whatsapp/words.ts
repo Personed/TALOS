@@ -70,7 +70,15 @@ const en = {
     disconnected: "Reconnecting",
     logged_out: "Disconnected on the phone",
   },
-  tick: { sending: "Sending", sent: "Sent", delivered: "Delivered", read: "Read", received: "", failed: "Failed" },
+  tick: {
+    sending: "Sending",
+    sent: "Sent",
+    delivered: "Delivered",
+    read: "Read",
+    received: "",
+    failed: "Failed",
+    uncertain: "Delivery unconfirmed. Check WhatsApp before sending again.",
+  },
   shared: {
     barTitle: (org?: string | null) => (org ? `TALOS number shared from ${org}` : "Shared TALOS number"),
     unshare: "Unlink",
@@ -477,6 +485,7 @@ const ptBR: typeof en = {
     read: "Lida",
     received: "",
     failed: "Não enviada",
+    uncertain: "Envio sem confirmação. Confira no WhatsApp antes de enviar de novo.",
   },
   shared: {
     barTitle: (org?: string | null) =>

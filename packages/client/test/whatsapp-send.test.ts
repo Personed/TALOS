@@ -11,6 +11,7 @@ import type {
   WhatsAppSendResult,
 } from "../src/index";
 import {
+  ApiError,
   applyLocalChatPreviews,
   dismissLocalWhatsAppSend,
   enqueueWhatsAppChatSend,
@@ -468,6 +469,20 @@ describe("WhatsApp optimistic send queue and refetch-safe store", () => {
     await p2;
   });
 
+  test("an uncertain delivery never becomes a retryable bubble while waiting for a refetch", async () => {
+    const qc = new QueryClient();
+    seedCaches(qc, { messagesByChat: { [CHAT_A]: [], [CHAT_B]: [] } });
+    const api = {
+      whatsapp: {
+        send: async () => ({ chatId: CHAT_A, failed: true, uncertain: true, messageId: "srv-uncertain" }),
+      },
+    } as unknown as ApiClient;
+    await enqueueWhatsAppChatSend(qc, api, ORG_ID, ACCOUNT_ID, { chatId: CHAT_A, text: "oi", keepFailed: true });
+    const msg = cachedMessages(qc, CHAT_A)[0] as WhatsAppMessage;
+    expect(isLocalWhatsAppMessage(msg)).toBe(false);
+    expect(msg).toMatchObject({ id: "srv-uncertain", status: "uncertain" });
+  });
+
   test("server keepFailed handoff transitions entry to serverId so server retryMessage handles it seamlessly", async () => {
     const qc = new QueryClient();
     seedCaches(qc, { messagesByChat: { [CHAT_A]: [], [CHAT_B]: [] } });
@@ -517,7 +532,32 @@ describe("WhatsApp optimistic send queue and refetch-safe store", () => {
     expect(reconciled.messages[0]?.id).toBe("srv-failed-1");
   });
 
-  test("HTTP failure marks entry local-failed, continues draining queue, and local retry preserves replyToId and failure handling", async () => {
+  test.each([new Error("Network down"), new ApiError(504, "timeout", "Timeout")])(
+    "a lost HTTP acknowledgement blocks even a direct local retry (%s)",
+    async (error) => {
+      const qc = new QueryClient();
+      seedCaches(qc, { messagesByChat: { [CHAT_A]: [], [CHAT_B]: [] } });
+      let attempts = 0;
+      const api = {
+        whatsapp: {
+          send: async () => {
+            attempts++;
+            throw error;
+          },
+        },
+      } as unknown as ApiClient;
+      await expect(
+        enqueueWhatsAppChatSend(qc, api, ORG_ID, ACCOUNT_ID, { chatId: CHAT_A, text: "oi" }),
+      ).rejects.toThrow();
+      const msg = cachedMessages(qc, CHAT_A)[0] as WhatsAppMessage;
+      expect(msg.status).toBe("uncertain");
+      expect(await retryLocalWhatsAppSend(qc, api, ORG_ID, ACCOUNT_ID, CHAT_A, msg.id)).toBeUndefined();
+      expect(attempts).toBe(1);
+      expect(dismissLocalWhatsAppSend(qc, ORG_ID, ACCOUNT_ID, CHAT_A, msg.id)).toBe(true);
+    },
+  );
+
+  test("HTTP refusal marks entry local-failed, continues draining queue, and local retry preserves replyToId and failure handling", async () => {
     const qc = new QueryClient();
     const initial = makeMessage("srv-in-1", { body: "pergunta" });
     seedCaches(qc, { messagesByChat: { [CHAT_A]: [initial], [CHAT_B]: [] } });
@@ -529,7 +569,7 @@ describe("WhatsApp optimistic send queue and refetch-safe store", () => {
         send: async (_orgId: string, _accId: string, input: WhatsAppSendInput) => {
           calls.push(input);
           attempt += 1;
-          if (attempt === 1) throw new Error("Network down");
+          if (attempt === 1) throw new ApiError(429, "rate_limited", "Slow down");
           return { chatId: CHAT_A, messageId: `srv-${attempt}` };
         },
       },
@@ -546,7 +586,7 @@ describe("WhatsApp optimistic send queue and refetch-safe store", () => {
       text: "segunda",
     });
 
-    await expect(p1).rejects.toThrow("Network down");
+    await expect(p1).rejects.toThrow("Slow down");
     const res2 = await p2;
     expect(res2).toEqual({ chatId: CHAT_A, messageId: "srv-2" });
 
@@ -567,7 +607,7 @@ describe("WhatsApp optimistic send queue and refetch-safe store", () => {
     expect(isLocalWhatsAppMessage(failedBubble)).toBe(true);
     expect(failedBubble.local).toBe("failed");
     expect(failedBubble.status).toBe("failed");
-    expect(failedBubble.errorText).toBe("Network down");
+    expect(failedBubble.errorText).toBe("Slow down");
 
     // Local retry re-sends exact saved input including replyToId and failure handling.
     const retryRes = await retryLocalWhatsAppSend(qc, api, ORG_ID, ACCOUNT_ID, CHAT_A, failedBubble.id);

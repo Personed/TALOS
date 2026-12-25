@@ -37,4 +37,4 @@ ENV NODE_ENV=production BUN_JSC_useJIT=0 HOST=0.0.0.0 PORT=3000 \
     SOURCE_URL=https://github.com/Personed/TALOS
 USER 1000:1000
 EXPOSE 3000
-ENTRYPOINT ["/usr/bin/env", "APP_VERSION=vertra-0c86b91", "DOUG_COMMIT=0c86b913c42d971e419f8dbfbd932122cd3238ab", "SOURCE_URL=https://github.com/Personed/TALOS/tree/0c86b913c42d971e419f8dbfbd932122cd3238ab", "/bin/sh", "/srv/server.sh"]
+ENTRYPOINT ["/usr/bin/env", "APP_VERSION=vertra-6dd81d5", "DOUG_COMMIT=6dd81d58271bf83d9f71c54f3883b3d56790c594", "SOURCE_URL=https://github.com/Personed/TALOS/tree/6dd81d58271bf83d9f71c54f3883b3d56790c594", "/bin/sh", "/srv/server.sh"]

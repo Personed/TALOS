@@ -1,5 +1,5 @@
 import { bareJid, WHATSAPP_POLL_OPTIONS_MAX, type WhatsAppMessage } from "@talos/adapters";
-import { and, desc, eq, inArray, isNotNull, lt, ne, or, schema, sql } from "@talos/db";
+import { and, desc, eq, inArray, isNotNull, lt, notInArray, or, schema, sql } from "@talos/db";
 import { getAgent } from "../agents";
 import { type ArtifactDeps, createFileArtifact, fileForModel } from "../artifacts";
 import { runPerson } from "../authority";
@@ -915,7 +915,7 @@ function suggestTool(deps: WhatsAppToolDeps): ToolDefinition {
             and(
               eq(schema.whatsappMessages.chatId, chat.id),
               eq(schema.whatsappMessages.fromMe, false),
-              ne(schema.whatsappMessages.status, "failed"),
+              notInArray(schema.whatsappMessages.status, ["failed", "uncertain"]),
             ),
           )
           .orderBy(desc(schema.whatsappMessages.at), desc(schema.whatsappMessages.createdAt))

@@ -3662,7 +3662,7 @@ export interface ApiClient {
       orgId: string,
       accountId: string,
       input: WhatsAppSendInput,
-    ): Promise<{ chatId: string; failed?: boolean; messageId?: string; error?: string }>;
+    ): Promise<{ chatId: string; failed?: boolean; uncertain?: boolean; messageId?: string; error?: string }>;
     read(orgId: string, accountId: string, chatId: string): Promise<{ read: number }>;
     /**
      * The person is writing there (or stopped): the other side sees "typing…" (`recording`: "recording audio…").
@@ -3820,7 +3820,14 @@ export interface ApiClient {
         voice?: string | null;
         keepFailed?: boolean;
       },
-    ): Promise<{ chatId: string; sentCount: number; messageIds: string[]; failed?: boolean; error?: string }>;
+    ): Promise<{
+      chatId: string;
+      sentCount: number;
+      messageIds: string[];
+      failed?: boolean;
+      uncertain?: boolean;
+      error?: string;
+    }>;
     /** Discards the conversation's pending reply suggestion without sending anything. */
     dismissSuggestion?(orgId: string, accountId: string, chatId: string): Promise<{ dismissed: boolean }>;
     /** Generates and saves the contact's dossier from the conversation. */

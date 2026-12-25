@@ -328,7 +328,7 @@ const Chat = z
     lastText: z.string().openapi({ description: "The latest message's words (outside text); empty for a file." }),
     lastKind: z.string(),
     lastFromMe: z.boolean(),
-    lastStatus: z.enum(["received", "sent", "delivered", "read", "failed"]).nullable().openapi({
+    lastStatus: z.enum(["received", "sent", "delivered", "read", "failed", "uncertain"]).nullable().openapi({
       description: "While the latest message is ours: how far it got (the list's ticks). null for theirs.",
     }),
     unread: z.number().int(),
@@ -393,7 +393,7 @@ const Message = z
     file: z.boolean().openapi({
       description: "Its file can be loaded with `GET …/accounts/{accountId}/messages/{messageId}/file`.",
     }),
-    status: z.enum(["received", "sent", "delivered", "read", "failed"]),
+    status: z.enum(["received", "sent", "delivered", "read", "failed", "uncertain"]),
     errorText: z.string().nullable().optional().openapi({ description: "While `failed`: why it didn't leave." }),
     autoRule: z
       .enum(["keyword", "away", "welcome"])
@@ -675,7 +675,7 @@ export function whatsappRoutes(deps: AppDeps) {
             replyToId: z.uuid().nullable().optional(),
             keepFailed: z.boolean().optional().openapi({
               description:
-                "With `chatId`: a text that doesn't leave is kept in the conversation as `failed` (`…/retry` sends it again) instead of a 502.",
+                "With `chatId`, keep a refused text as `failed` and an unconfirmed one as `uncertain`. Only `failed` allows retry.",
             }),
           }),
         ),
@@ -685,10 +685,14 @@ export function whatsappRoutes(deps: AppDeps) {
           z.object({
             chatId: z.string(),
             failed: z.boolean().optional(),
+            uncertain: z
+              .boolean()
+              .optional()
+              .openapi({ description: "Delivery could not be confirmed. Check WhatsApp before sending again." }),
             messageId: z.string().optional(),
             error: z.string().optional(),
           }),
-          "Sent, or kept as failed",
+          "Sent, refused or awaiting verification",
         ),
         ...tooMany,
         ...gatewayDown,
@@ -1735,6 +1739,10 @@ export function whatsappRoutes(deps: AppDeps) {
             sentCount: z.number().int(),
             messageIds: z.array(z.string()),
             failed: z.boolean().optional(),
+            uncertain: z
+              .boolean()
+              .optional()
+              .openapi({ description: "Delivery could not be confirmed. Check WhatsApp before sending again." }),
             error: z.string().optional(),
           }),
         ),
@@ -1965,14 +1973,15 @@ export function whatsappRoutes(deps: AppDeps) {
       tags,
       security,
       summary: "Send a failed text again (the number's people)",
-      description: "400 for a message that was sent. 502: it failed again, and stays `failed` with the new reason.",
+      description:
+        "400 for a sent message. 409 for uncertain delivery. After a 502, refresh the conversation to check retry eligibility.",
       request: { params: MessageParams },
       responses: {
         200: json(
           z.object({
             id: z.string(),
             chatId: z.string(),
-            status: z.enum(["received", "sent", "delivered", "read", "failed"]),
+            status: z.enum(["received", "sent", "delivered", "read", "failed", "uncertain"]),
           }),
         ),
         ...tooMany,

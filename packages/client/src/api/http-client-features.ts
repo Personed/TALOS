@@ -1552,7 +1552,7 @@ export function createFeatureApis({ request, files, base, nullOn, fetch: fetchIm
           `${org(orgId)}/whatsapp/accounts/${enc(accountId)}/chats/${enc(chatId)}/messages${before ? `?before=${enc(before)}` : ""}`,
         ),
       send: (orgId, accountId, input) =>
-        request<{ chatId: string; failed?: boolean; messageId?: string; error?: string }>(
+        request<{ chatId: string; failed?: boolean; uncertain?: boolean; messageId?: string; error?: string }>(
           `${org(orgId)}/whatsapp/accounts/${enc(accountId)}/messages`,
           { json: input },
         ),
@@ -1695,10 +1695,14 @@ export function createFeatureApis({ request, files, base, nullOn, fetch: fetchIm
           { json: input },
         ),
       sendSuggestion: (orgId, accountId, chatId, input) =>
-        request<{ chatId: string; sentCount: number; messageIds: string[]; failed?: boolean; error?: string }>(
-          `${org(orgId)}/whatsapp/accounts/${enc(accountId)}/chats/${enc(chatId)}/suggestion/send`,
-          { json: input },
-        ),
+        request<{
+          chatId: string;
+          sentCount: number;
+          messageIds: string[];
+          failed?: boolean;
+          uncertain?: boolean;
+          error?: string;
+        }>(`${org(orgId)}/whatsapp/accounts/${enc(accountId)}/chats/${enc(chatId)}/suggestion/send`, { json: input }),
       dismissSuggestion: (orgId, accountId, chatId) =>
         request<{ dismissed: boolean }>(
           `${org(orgId)}/whatsapp/accounts/${enc(accountId)}/chats/${enc(chatId)}/suggestion`,
