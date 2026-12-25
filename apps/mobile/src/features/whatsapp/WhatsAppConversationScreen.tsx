@@ -371,7 +371,7 @@ export function WhatsAppConversationScreen({ accountId, chatId }: { accountId: s
       })
       .then(
         (res) => {
-          if (res?.failed) toast({ title: res.error || w.tick.failed, icon: "x" });
+          if (res?.failed) toast({ title: res.uncertain ? w.tick.uncertain : res.error || w.tick.failed, icon: "x" });
         },
         (e) => failed(e),
       );
@@ -641,6 +641,11 @@ export function WhatsAppConversationScreen({ accountId, chatId }: { accountId: s
                     onOpen={openMedia}
                     onQuote={goTo}
                   />
+                  {item.type !== "album" && newest.fromMe && newest.status === "uncertain" ? (
+                    <RNText style={[styles.failedText, { color: wa.danger }]} accessibilityLiveRegion="polite">
+                      {w.tick.uncertain}
+                    </RNText>
+                  ) : null}
                   {item.type !== "album" && newest.fromMe && newest.status === "failed" ? (
                     <FailedLine
                       onRetry={
@@ -648,7 +653,11 @@ export function WhatsAppConversationScreen({ accountId, chatId }: { accountId: s
                           ? () =>
                               void retryLocal(chatId, newest.id).then(
                                 (res) => {
-                                  if (res?.failed) toast({ title: res.error || w.tick.failed, icon: "x" });
+                                  if (res?.failed)
+                                    toast({
+                                      title: res.uncertain ? w.tick.uncertain : res.error || w.tick.failed,
+                                      icon: "x",
+                                    });
                                 },
                                 (e) => failed(e),
                               )
@@ -789,10 +798,11 @@ export function WhatsAppConversationScreen({ accountId, chatId }: { accountId: s
                   onPress={() => {
                     if (!connected || suggestionBusy) return;
                     sendSuggestion.mutate(
-                      { chatId, suggestionId: suggestion.id },
+                      { chatId, suggestionId: suggestion.id, ...(canRetry ? { keepFailed: true } : {}) },
                       {
                         onSuccess: (res) => {
-                          if (res.failed) toast({ title: res.error || w.tick.failed, icon: "x" });
+                          if (res.failed)
+                            toast({ title: res.uncertain ? w.tick.uncertain : res.error || w.tick.failed, icon: "x" });
                         },
                         onError: (e) => {
                           failed(e);

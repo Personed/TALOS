@@ -245,7 +245,7 @@ export interface WhatsAppChat {
 
 export type WhatsAppChatAgent = "on" | "quiet" | "off" | "person";
 
-export type WhatsAppMessageStatus = "sending" | "received" | "sent" | "delivered" | "read" | "failed";
+export type WhatsAppMessageStatus = "sending" | "received" | "sent" | "delivered" | "read" | "failed" | "uncertain";
 
 export interface WhatsAppMessage {
   id: string;
@@ -412,6 +412,7 @@ export interface WhatsAppSendVariables extends WhatsAppSendInput {
 export interface WhatsAppSendResult {
   chatId: string;
   failed?: boolean;
+  uncertain?: boolean;
   messageId?: string;
   error?: string;
 }

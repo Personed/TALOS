@@ -618,7 +618,7 @@ export async function deliverWhatsAppText(
 /**
  * Sends a text from the number: into a conversation it has (`chatId`), or to a phone number it never talked to
  * (`phone`), which starts one. The message is kept as the person's (`sentByUserId`). `keepFailed`: one into a
- * conversation that doesn't leave is kept there as `failed`, to be tried again (`retryWhatsAppMessage`).
+ * conversation is kept as `failed` only on refusal. A missing acknowledgement is `uncertain` and cannot be retried.
  */
 export async function sendWhatsAppText(
   deps: WhatsAppDeps,
@@ -626,7 +626,7 @@ export async function sendWhatsAppText(
   orgId: string,
   accountId: string,
   input: { chatId?: string; phone?: string; text: string; replyToId?: string | null; keepFailed?: boolean },
-): Promise<{ chatId: string; failed?: boolean; messageId?: string; error?: string }> {
+): Promise<{ chatId: string; failed?: boolean; uncertain?: boolean; messageId?: string; error?: string }> {
   const account = await requireWhatsAppUse(deps.db, userId, orgId, accountId);
   // Without a gateway, the refusal comes before anything is read.
   gatewayForAccount(deps, account);
@@ -654,10 +654,8 @@ export async function sendWhatsAppText(
   try {
     delivered = await deliverWhatsAppText(deps, account, { to, text, replyTo }, { userId });
   } catch (error) {
-    // Only what the provider refused or never answered: a failure of this server's after it left must not offer to
-    // send it a second time.
     if (!input.keepFailed || !input.chatId || !(error instanceof WhatsAppGatewayError)) throw error;
-    return keepFailedText(deps, account, userId, { to, text, replyTo }, error);
+    return keepFailedText(deps, account, userId, { to, text, replyTo }, textFailure(account, error));
   }
   const { sent, stored } = delivered;
   let messageId = stored.messageId ?? undefined;
@@ -677,13 +675,28 @@ export async function sendWhatsAppText(
 
 const whyFailed = (error: unknown) => (error instanceof Error ? error.message : String(error)).slice(0, 500);
 
-/** A text that didn't leave, kept in its conversation with why. */
+/** A timeout or missing provider id may follow acceptance. Only a definite refusal permits another send. */
+type TextFailure = { status: "failed" | "uncertain"; errorText: string | null };
+function textFailure(account: WhatsAppAccountRow, error: unknown): TextFailure {
+  const refused =
+    error instanceof WhatsAppGatewayError &&
+    ((error.status >= 400 && error.status < 500 && error.status !== 408 && error.status !== 499) ||
+      (account.provider === "evolution" &&
+        error.status === 503 &&
+        error.message === "whatsapp session is not connected"));
+  return refused ? { status: "failed", errorText: whyFailed(error) } : { status: "uncertain", errorText: null };
+}
+
+const uncertainDelivery = () =>
+  new ConflictError("Delivery unconfirmed. Check WhatsApp before sending again.", "whatsapp.delivery_uncertain");
+
+/** Store the outcome with the message so even the first read sees its real retry eligibility. */
 async function keepFailedText(
   deps: WhatsAppDeps,
   account: WhatsAppAccountRow,
   userId: string,
   input: { to: string; text: string; replyTo: string | null },
-  error: unknown,
+  failure: TextFailure,
 ) {
   const waId = `failed:${Bun.randomUUIDv7()}`;
   const stored = await storeWhatsAppMessage(
@@ -704,16 +717,17 @@ async function keepFailedText(
       media: null,
       raw: null,
     },
-    { userId },
+    { userId, failure },
   );
-  const errorText = whyFailed(error);
   if (!stored.messageId) throw new Error("whatsapp message not stored");
-  await deps.db
-    .update(schema.whatsappMessages)
-    .set({ status: "failed", errorText })
-    .where(eq(schema.whatsappMessages.id, stored.messageId));
   await publishWhatsAppChanged(deps, account, { chatId: stored.chatId });
-  return { chatId: stored.chatId, failed: true, messageId: stored.messageId, error: errorText };
+  return {
+    chatId: stored.chatId,
+    failed: true,
+    messageId: stored.messageId,
+    ...(failure.status === "uncertain" ? { uncertain: true } : {}),
+    error: failure.errorText ?? undefined,
+  };
 }
 
 /** Sends again a text that didn't leave. Pressed twice, it goes once: the second finds it sent. */
@@ -728,6 +742,7 @@ export async function retryWhatsAppMessage(
   const gateway = gatewayForAccount(deps, account);
   if (account.status !== "connected") throw new ValidationError("This number isn't connected");
   const { message: asked, jid } = await messageOf(deps, accountId, messageId);
+  if (asked.status === "uncertain") throw uncertainDelivery();
   if (asked.status !== "failed") throw new ValidationError("This message was sent");
   // A file Meta refused after accepting it keeps only its caption here: sending that alone would not be it again.
   if (asked.kind !== "text") throw new ValidationError("Only a text can be sent again: attach the file once more");
@@ -735,15 +750,25 @@ export async function retryWhatsAppMessage(
   const messages = schema.whatsappMessages;
   // Within the conversation's turn, so two presses look one after the other.
   const at = await inSendTurn(account, jid, async () => {
-    const { message: row } = await messageOf(deps, accountId, messageId);
-    if (row.status !== "failed") return null;
+    // Claim before crossing the network. A second worker, a crash or a failed local commit must never
+    // leave a possibly accepted text available for another retry.
+    const [row] = await deps.db
+      .update(messages)
+      .set({ status: "uncertain", errorText: null })
+      .where(and(eq(messages.accountId, accountId), eq(messages.id, messageId), eq(messages.status, "failed")))
+      .returning({ id: messages.id, chatId: messages.chatId, body: messages.body, replyToWaId: messages.replyToWaId });
+    if (!row) {
+      const current = await messageOf(deps, accountId, messageId);
+      if (current.message.status === "uncertain") throw uncertainDelivery();
+      return null;
+    }
     const sent = await gateway
       .sendText(token, { to: jid, text: row.body, replyTo: row.replyToWaId })
       .catch(async (error: unknown) => {
         await deps.db
           .update(messages)
-          .set({ errorText: whyFailed(error) })
-          .where(eq(messages.id, row.id));
+          .set(textFailure(account, error))
+          .where(and(eq(messages.id, row.id), eq(messages.status, "uncertain")));
         await publishWhatsAppChanged(deps, account, { chatId: row.chatId });
         throw error;
       });
@@ -1823,7 +1848,14 @@ export async function sendWhatsAppSuggestion(
     voice?: string | null;
     keepFailed?: boolean;
   } = {},
-): Promise<{ chatId: string; sentCount: number; messageIds: string[]; failed?: boolean; error?: string }> {
+): Promise<{
+  chatId: string;
+  sentCount: number;
+  messageIds: string[];
+  failed?: boolean;
+  uncertain?: boolean;
+  error?: string;
+}> {
   const { account, chat } = await sendingFrom(deps, userId, orgId, accountId, chatId);
   const previous = chat.suggestion;
   const reviewed = previous?.reviewed === true;
@@ -1897,9 +1929,11 @@ export async function sendWhatsAppSuggestion(
     }
   }
   const messageIds: string[] = [];
+  let sentCount = 0;
   try {
     for (const text of texts) {
       const { sent, stored } = await deliverWhatsAppText(deps, account, { to: chat.jid, text }, { userId });
+      sentCount++;
       if (!stored.fresh) {
         await deps.db
           .update(schema.whatsappMessages)
@@ -1910,65 +1944,31 @@ export async function sendWhatsAppSuggestion(
       if (msgId) messageIds.push(msgId);
     }
   } catch (error) {
-    if (messageIds.length === 0) {
-      if (
-        reviewed &&
-        account.provider === "evolution" &&
-        error instanceof WhatsAppGatewayError &&
-        error.status === 503 &&
-        error.message === "whatsapp session is not connected"
-      ) {
-        await restoreIfEmpty();
-        throw error;
-      }
-      if (reviewed) {
-        if (error instanceof WhatsAppGatewayError && error.status >= 400 && error.status < 500) {
-          await restoreIfEmpty();
-        } else {
-          await publishWhatsAppChanged(deps, account, { chatId });
-        }
-        throw error;
-      }
-      if (input.keepFailed && error instanceof WhatsAppGatewayError) {
-        const failed = await keepFailedText(
-          deps,
-          account,
-          userId,
-          { to: chat.jid, text: texts.join("\n\n"), replyTo: null },
-          error,
-        );
-        return {
-          chatId,
-          sentCount: 0,
-          messageIds: failed.messageId ? [failed.messageId] : [],
-          failed: true,
-          error: failed.error,
-        };
-      }
-      await restoreIfEmpty();
+    const failure = textFailure(account, error);
+    if (sentCount > 0) await personWrote(deps, account, chatId);
+    // A reviewed draft must always go through its original account, source and content checks.
+    if (reviewed || !input.keepFailed || !(error instanceof WhatsAppGatewayError)) {
+      if (sentCount === 0 && failure.status === "failed") await restoreIfEmpty();
+      else if (sentCount === 0) await publishWhatsAppChanged(deps, account, { chatId });
       throw error;
     }
-    await personWrote(deps, account, chatId);
-    if (input.keepFailed && error instanceof WhatsAppGatewayError) {
-      const failed = await keepFailedText(
-        deps,
-        account,
-        userId,
-        { to: chat.jid, text: texts.slice(messageIds.length).join("\n\n"), replyTo: null },
-        error,
-      );
-      return {
-        chatId,
-        sentCount: messageIds.length,
-        messageIds: failed.messageId ? [...messageIds, failed.messageId] : messageIds,
-        failed: true,
-        error: failed.error,
-      };
+    const keep = async (text: string, outcome: TextFailure) => {
+      const kept = await keepFailedText(deps, account, userId, { to: chat.jid, text, replyTo: null }, outcome);
+      messageIds.push(kept.messageId);
+    };
+    // Count acknowledgements independently of local ids. Never mix a possibly delivered text with the
+    // untouched tail, which the person may choose to send later.
+    if (failure.status === "uncertain") {
+      const pending = texts[sentCount];
+      if (pending) await keep(pending, failure);
+      for (const text of texts.slice(sentCount + 1)) await keep(text, { status: "failed", errorText: null });
+      return { chatId, sentCount, messageIds, failed: true, uncertain: true };
     }
-    throw error;
+    await keep(texts.slice(sentCount).join("\n\n"), failure);
+    return { chatId, sentCount, messageIds, failed: true, error: failure.errorText ?? undefined };
   }
   await personWrote(deps, account, chatId);
-  return { chatId, sentCount: messageIds.length, messageIds };
+  return { chatId, sentCount, messageIds };
 }
 
 /** Discards the pending suggestion in a conversation without sending anything to WhatsApp. */

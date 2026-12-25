@@ -6,6 +6,7 @@ import {
   DEFAULT_VOICE_OUT,
   GEMINI_ROUTE_PROTOCOL,
   ROUTE_LIMITS,
+  WhatsAppGatewayError,
 } from "@talos/adapters";
 import { eq, schema } from "@talos/db";
 import { ProviderError } from "@talos/providers";
@@ -1033,6 +1034,29 @@ describe("suggest mode (ADR doug-0141)", () => {
     expect((await chat())?.suggestion?.messages).toEqual(["Sugestão 2"]);
   });
 
+  test("a lost acknowledgement without keepFailed never restores the claimed suggestion", async () => {
+    f = await setup({
+      reply: () => ({ chunks: [JSON.stringify({ action: "reply", messages: ["Posso ajudar sim."], note: "" })] }),
+    });
+    const { gateway, deps, account, hears, chat } = await answering();
+    await updateWhatsAppAccount(deps, f.owner.id, f.org.id, account.id, { agentMode: "suggest" });
+    const job = await hears("olá");
+    if (!job) throw new Error("no job queued");
+    await answerWhatsAppChat(deps, job);
+    const suggestionId = (await chat())?.suggestion?.id;
+    if (!suggestionId) throw new Error("no suggestion");
+    const original = gateway.sendText;
+    gateway.sendText = async (token, input) => {
+      await original(token, input);
+      throw new WhatsAppGatewayError(0, "lost acknowledgement");
+    };
+    const send = () => sendWhatsAppSuggestion(deps, f.owner.id, f.org.id, account.id, job.chatId, { suggestionId });
+    await expect(send()).rejects.toMatchObject({ status: 0 });
+    expect((await chat())?.suggestion).toBeNull();
+    await expect(send()).rejects.toMatchObject({ code: "whatsapp.suggestion_stale" });
+    expect(gateway.calls.filter((c) => c.op === "send")).toHaveLength(1);
+  });
+
   test("send failure restores suggestion unless keepFailed, manual send and phone fromMe clear it, wait/handoff behave properly", async () => {
     let action: WhatsAppAgentAnswer = { action: "reply", messages: ["Posso ajudar sim."], note: "" };
     f = await setup({ reply: () => ({ chunks: [JSON.stringify(action)] }) });
@@ -1045,8 +1069,12 @@ describe("suggest mode (ADR doug-0141)", () => {
     const saved = (await chat())?.suggestion;
     expect(saved?.messages).toEqual(["Posso ajudar sim."]);
 
-    // Gateway failure restores the suggestion so the user does not lose the draft.
-    gateway.failNext = "gateway down";
+    // A definite refusal restores the suggestion so the user does not lose the draft.
+    const original = gateway.sendText;
+    gateway.sendText = async () => {
+      gateway.sendText = original;
+      throw new WhatsAppGatewayError(400, "message refused");
+    };
     await expect(sendWhatsAppSuggestion(deps, f.owner.id, f.org.id, account.id, job.chatId)).rejects.toThrow();
     expect((await chat())?.suggestion?.id).toBe(saved?.id);
 

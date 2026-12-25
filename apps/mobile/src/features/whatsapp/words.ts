@@ -54,7 +54,15 @@ const en = {
   },
   /** Connecting is reading a QR code with the number's phone: on this phone it would be reading itself. */
   reconnectOnWeb: "Reconnect it on the web, in WhatsApp, with the phone that has this number.",
-  tick: { sending: "Sending", sent: "Sent", delivered: "Delivered", read: "Read", received: "", failed: "Failed" },
+  tick: {
+    sending: "Sending",
+    sent: "Sent",
+    delivered: "Delivered",
+    read: "Read",
+    received: "",
+    failed: "Failed",
+    uncertain: "Delivery unconfirmed. Check WhatsApp before sending again.",
+  },
   composer: { placeholder: "Message", offline: "This number isn't connected" },
   sentBy: (name: string) => `Sent by ${name}`,
   list: {
@@ -361,6 +369,7 @@ const ptBR: WhatsAppWords = {
     read: "Lida",
     received: "",
     failed: "Não enviada",
+    uncertain: "Envio sem confirmação. Confira no WhatsApp antes de enviar de novo.",
   },
   composer: { placeholder: "Mensagem", offline: "Este número não está conectado" },
   sentBy: (name: string) => `Enviada por ${name}`,

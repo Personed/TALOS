@@ -338,7 +338,9 @@ const ChatRow = memo(function ChatRow({
       accessibilityRole="button"
       accessibilityLabel={[
         title,
-        chat.lastFromMe && chat.lastStatus === "failed" ? w.tick.failed : "",
+        chat.lastFromMe && (chat.lastStatus === "failed" || chat.lastStatus === "uncertain")
+          ? w.tick[chat.lastStatus]
+          : "",
         words,
         unread ? String(chat.unread) : "",
       ]
