@@ -86,3 +86,21 @@ test("their catalog rows are tool-capable chat models with documented context an
     tier: "medium",
   });
 });
+
+test("Savant 1.5 uses its exact model id, documented prices and effort without replacing 1.4 in Auto", async () => {
+  const id = "subq-savant-1.5";
+  expect(MODEL_CATALOG[id]).toMatchObject({
+    provider: "subq",
+    label: "SubQ Savant 1.5",
+    prices: { input: 50, output: 250, cacheRead: 5, cacheWrite: 50 },
+    contextWindow: 4_000_000,
+    efforts: ["max", "high", "low"],
+    reasoning: true,
+  });
+  expect(MODEL_CATALOG[id]?.recommended).toBeFalsy();
+  expect(MODEL_CATALOG[id]?.tier).toBeUndefined();
+  const seen = await capture("subq", id, "high");
+  expect(seen?.url).toBe("https://api.subq.ai/v1/chat/completions");
+  expect(seen?.body).toMatchObject({ model: id, reasoning_effort: "high" });
+  expect(seen?.body.stream_options).toBeUndefined();
+});

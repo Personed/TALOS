@@ -242,7 +242,7 @@ export const keyStepHint = (p: ProviderEntry) =>
 
 /** Live keys per provider. */
 /** A workspace key as far as which models it makes usable goes (`AgentBrain.keys` has no `revokedAt`: live ones only). */
-type KeyLike = Pick<Credential, "id" | "provider"> & { revokedAt?: string | null };
+type KeyLike = Pick<Credential, "id" | "provider" | "isDefault" | "usedBy"> & { revokedAt?: string | null };
 
 export function providersWithKeys(credentials: readonly KeyLike[]) {
   return new Set(credentials.filter((c) => !c.revokedAt).map((c) => c.provider as string));
@@ -251,6 +251,8 @@ export function providersWithKeys(credentials: readonly KeyLike[]) {
 export interface ModelChoice {
   model: Model;
   available: boolean;
+  /** A linked key has a confirmed model list that excludes this version. */
+  blocked?: boolean;
 }
 
 /**
@@ -260,20 +262,25 @@ export interface ModelChoice {
  * platform key is on (the only one a server offers). A long list's models the
  * workspace can't use are left out: only its good picks show, to say a key opens them.
  */
-export function modelChoices(models: Model[], credentials: readonly KeyLike[], platform: boolean) {
+export function modelChoices(models: Model[], credentials: readonly KeyLike[], platform: boolean, agentId?: string) {
   const withKey = providersWithKeys(credentials);
   const live = new Set(credentials.filter((c) => !c.revokedAt).map((c) => c.id));
+  const subq = credentials.filter((c) => c.provider === "subq" && !c.revokedAt);
+  const savantKey =
+    subq.find((c) => c.usedBy?.some((a) => a.id === agentId)) ?? subq.find((c) => c.isDefault) ?? subq.at(-1);
   const groups = new Map<string, ModelChoice[]>();
   for (const model of models) {
     // A workspace endpoint's models (ADR 0146), under its name: only this workspace's, only while its key lives.
     const group = model.endpoint?.name ?? model.provider;
+    const blocked = model.provider === "subq" && savantKey && model.keyAccess?.[savantKey.id] === false;
     const available =
       model.available ??
-      (model.endpoint
-        ? live.has(model.endpoint.credentialId)
-        : withKey.has(model.provider) || (platform && model.provider === "anthropic"));
+      (!blocked &&
+        (model.endpoint
+          ? live.has(model.endpoint.credentialId)
+          : withKey.has(model.provider) || (platform && model.provider === "anthropic")));
     if ((model.pick === false || model.endpoint) && !available) continue;
-    groups.set(group, [...(groups.get(group) ?? []), { model, available }]);
+    groups.set(group, [...(groups.get(group) ?? []), { model, available, ...(blocked ? { blocked: true } : {}) }]);
   }
   return [...groups.entries()];
 }
@@ -289,7 +296,10 @@ export function offeredChoices(
 ): ReturnType<typeof modelChoices> {
   if (!lacked?.length) return choices;
   const gone = new Set(lacked);
-  return choices.map(([group, list]) => [group, list.filter((c) => c.model.id === keep || !gone.has(c.model.id))]);
+  return choices.map(([group, list]) => [
+    group,
+    list.filter((c) => c.blocked || c.model.id === keep || !gone.has(c.model.id)),
+  ]);
 }
 
 /** The ids of the models `modelChoices` marks usable. */
