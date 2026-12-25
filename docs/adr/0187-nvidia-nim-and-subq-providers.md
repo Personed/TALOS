@@ -34,3 +34,11 @@ SubQ serves SubQ Savant at `https://api.subq.ai/v1`, also OpenAI-compatible. Its
 - **Reading `/v1/models` dynamically.** The endpoint omits tool/structured-output capability for most rows, so it can't safely decide which models agents can use.
 - **Treating NVIDIA's free endpoint as unknown pricing.** NVIDIA itself lists these models with a free endpoint; zero is the current price, subject to the same catalog updates as every other price.
 - **SubQ's latest alias.** It would change what a saved agent runs without a code change.
+
+## Savant 1.5 access, 2026-12-25
+
+SubQ documents [Savant 1.5](https://docs.subq.ai/using-the-api/models/) as an early access model. The versioned id `subq-savant-1.5` is an explicit choice with 4M context and the same three effort levels. Its text rates per million tokens are $0.05 for input, $0.005 for cached input and $0.25 for output. Savant 1.4 remains the existing default for key checks and Automático. Saved agents keep their choices.
+
+The [Models API](https://docs.subq.ai/endpoints/models-api/) determines access to supported catalog entries. It supplies no pricing or capability guarantees for new ids. The server reads it with live SubQ credentials from the caller's active workspaces, and limits the organization view to that organization. Only credential ids and availability flags reach the picker. It shows a disabled row for a version missing from a successful list. Neither Snap nor a rolling alias becomes a chat choice.
+
+Each process shares concurrent reads and caches the result for ten minutes by credential and encrypted secret version. Refreshing models bypasses that interval. Temporary failures keep the last successful list for up to one day, then fall back to the catalog. An explicit authorization error clears the availability of that key. The request follows no redirects and sends no prompts.

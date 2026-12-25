@@ -1246,6 +1246,10 @@ export const Model = z
       .object({ credentialId: z.uuid(), name: z.string() })
       .optional()
       .openapi({ description: "A workspace endpoint's model (ADR 0146): whose credential, under what name." }),
+    keyAccess: z.record(z.string(), z.boolean()).optional().openapi({
+      description:
+        "Catalog availability by live SubQ credential id in the caller's workspaces. Absent entries mean unknown.",
+    }),
     unpriced: z
       .boolean()
       .optional()

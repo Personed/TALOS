@@ -474,8 +474,8 @@ function LabPickerBody({
                         role="option"
                         aria-selected={on}
                         className="mpl__model"
-                        data-refused={r.refused || undefined}
-                        disabled={busy}
+                        data-refused={r.refused || r.disabled || undefined}
+                        disabled={busy || r.disabled}
                         title={r.refused ? t("brain.picker.refused") : r.auto ? r.sub : undefined}
                         onClick={() => {
                           if (!tile || on) return;

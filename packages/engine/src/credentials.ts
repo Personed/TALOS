@@ -39,7 +39,8 @@ import { requirePermission } from "./organizations";
 import { wakeParkedOnAiChange } from "./outage-wake";
 import { refreshPlanModels } from "./plan-models";
 import { orgModelProvider } from "./router";
-import { billingHold } from "./standing";
+import { accountInUse, billingHold, openOrg } from "./standing";
+import { subqModels } from "./subq-models";
 
 const { providerCredentials } = schema;
 
@@ -142,14 +143,73 @@ export async function modelInfoFor(db: Executor, model: string, orgId?: string):
   return modelInfo(model);
 }
 
+type PickerAccess = {
+  userId: string;
+  keyWrappers: KeyWrapper[];
+  orgId?: string;
+  fetch?: typeof fetch;
+  refresh?: boolean;
+};
+type PickerModel = ModelInfo & { keyAccess?: Record<string, boolean> };
+
+/** Read only the caller's live SubQ keys. Never attach personal access to the shared model catalog. */
+async function savantAccess(db: Executor, opts: PickerAccess) {
+  const k = providerCredentials;
+  const m = schema.organizationMembers;
+  const rows = await db
+    .select({ key: k })
+    .from(k)
+    .innerJoin(m, and(eq(m.orgId, k.orgId), eq(m.userId, opts.userId)))
+    .innerJoin(schema.organizations, eq(schema.organizations.id, k.orgId))
+    .innerJoin(schema.users, eq(schema.users.id, m.userId))
+    .where(
+      and(
+        openOrg,
+        accountInUse,
+        eq(k.provider, "subq"),
+        isNull(k.revokedAt),
+        opts.orgId ? eq(k.orgId, opts.orgId) : undefined,
+      ),
+    );
+  const lists = new Map<string, ReadonlySet<string>>();
+  // Bound concurrent requests and the time spent opening a picker with many keys.
+  const deadline = Date.now() + 2500;
+  const worker = async () => {
+    while (rows.length && Date.now() < deadline) {
+      const row = rows.pop()?.key;
+      if (!row) return;
+      const ids = await subqModels(row, () => secretOf(opts.keyWrappers, row), opts.fetch, opts.refresh);
+      if (ids) lists.set(row.id, ids);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(rows.length, 4) }, worker));
+  return lists;
+}
+
 /**
  * Every model for the pickers: the catalog's, then OpenRouter's (its list read first only while it is in use), then
  * the endpoint models of `orgIds` (ADR 0146).
  */
-export async function pickerModels(db: Executor, orgIds: readonly string[] = []): Promise<[string, ModelInfo][]> {
-  if (await openRouterInUse(db)) await ensureOpenRouterModels();
+export async function pickerModels(
+  db: Executor,
+  orgIds: readonly string[] = [],
+  opts?: PickerAccess,
+): Promise<[string, PickerModel][]> {
+  const [lists] = await Promise.all([
+    opts ? savantAccess(db, opts) : undefined,
+    (async () => {
+      if (await openRouterInUse(db)) await ensureOpenRouterModels();
+    })(),
+  ]);
   for (const orgId of orgIds) await loadEndpointModels(db, orgId);
-  return [...listedModels(), ...orgIds.flatMap((orgId) => customModelsOf(orgId))];
+  const rows: [string, PickerModel][] = [...listedModels(), ...orgIds.flatMap((orgId) => customModelsOf(orgId))];
+  if (!lists?.size) return rows;
+  return rows.map(([id, m]) => [
+    id,
+    m.provider === "subq"
+      ? { ...m, keyAccess: Object.fromEntries(Array.from(lists, ([key, models]) => [key, models.has(id)])) }
+      : m,
+  ]);
 }
 
 /**
