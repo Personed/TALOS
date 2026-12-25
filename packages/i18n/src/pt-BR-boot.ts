@@ -2096,7 +2096,6 @@ export const ptBRBoot = {
       ownSignIn: "Conta deste computador",
       apiKey: "{{provider}} por chave de API",
       refused: "Recusado por esta chave",
-      noAccess: "Sem acesso nesta chave",
       textOnly: "Só lê texto",
       search: "Buscar modelos",
       account: "Conta",

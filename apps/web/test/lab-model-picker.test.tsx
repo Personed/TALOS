@@ -416,7 +416,7 @@ test("the SubQ tile shows Savant 1.5, explains missing access and saves the exac
     const row = ui.getByRole("option", { name: /SubQ Savant 1.5/ }) as HTMLButtonElement;
     expect(row.disabled).toBe(!granted);
     expect((ui.getByRole("option", { name: /SubQ Savant 1.4/ }) as HTMLButtonElement).disabled).toBe(false);
-    if (!granted) expect(row.textContent).toContain("Sem acesso nesta chave");
+    if (!granted) expect(row.textContent).toContain("Recusado por esta chave");
     await click(row);
     const updates = state.calls.filter((c) => c.method === "agents.update").map((c) => c.args);
     expect(updates).toEqual(granted ? [[ORG_ID, ADA_ID, { model: "subq-savant-1.5" }]] : []);

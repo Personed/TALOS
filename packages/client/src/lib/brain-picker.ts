@@ -715,7 +715,7 @@ export function modelPickerModels(
         .filter((c) => c.available || c.blocked || (tile.current && c.model.id === apiModel))
         .map(({ model: m, blocked }) => ({
           value: m.id,
-          label: blocked ? `${m.label} · ${t("brain.picker.noAccess")}` : m.label,
+          label: blocked ? `${m.label} · ${t("brain.picker.refused")}` : m.label,
           ...(blocked ? { disabled: true } : {}),
           sub: modelDescription(t, locale, m),
           auto: false,
