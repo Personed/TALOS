@@ -456,6 +456,25 @@ describe("the model picker: the agent's AI changed in place", () => {
     ).toEqual(["api:anthropic"]);
   });
 
+  test("both right-hand scopes use named accounts only, including explicitly shared plans", () => {
+    for (const scope of ["mine", "workspace"] as const) {
+      const accounts = [
+        otherClaude,
+        { ...someoneElses, id: "private", serves: "owner" as const },
+        { ...someoneElses, id: "shared", serves: "everyone" as const },
+      ];
+      const tiles = modelPickerTiles(
+        t,
+        { ...view, scope, accounts, account: null, brain: "model" },
+        "u9",
+        api,
+        "auto",
+        MODELS,
+      );
+      expect(tiles.find((tile) => tile.key === "claude")?.accounts.map((a) => a.id)).toEqual(["acc-claude", "shared"]);
+    }
+  });
+
   test("on Automático with several keys, the AI the server says it runs on is the current one", () => {
     const two = modelChoices(
       MODELS,
@@ -469,6 +488,22 @@ describe("the model picker: the agent's AI changed in place", () => {
         .map((x) => x.key);
     expect(current()).toEqual([]);
     expect(current("openai")).toEqual(["api:openai"]);
+    const workspaceAi = {
+      brain: "model" as const,
+      ownerId: null,
+      servesYou: true,
+      key: { provider: "openai", label: "Team" },
+    };
+    const workspace = modelPickerTiles(
+      t,
+      { ...onKey, scope: "workspace", workspaceAi },
+      "u1",
+      two,
+      "auto",
+      MODELS,
+      "anthropic",
+    );
+    expect(workspace.filter((x) => x.current).map((x) => x.key)).toEqual(["api:openai"]);
   });
 
   test("a model the workspace's key can't answer with is offered nowhere; the one it runs says it is refused", () => {

@@ -1,4 +1,4 @@
-import type { Agent, AgentBrain } from "@talos/client";
+import type { Agent, AgentBrain, BrainScope } from "@talos/client";
 import { keys, useAgentBrain, useApi } from "@talos/client";
 import { managesAgent } from "@talos/client/lib/audience";
 import {
@@ -31,6 +31,7 @@ import {
   ProviderLogo,
   planLevel,
   planLine,
+  Segmented,
   UsageRing,
   useMotionCue,
 } from "@talos/ui";
@@ -57,7 +58,7 @@ import "./lab-model-picker.css";
  *
  * The team's right hand thinks with each person's own AI (ADR 0137 §11, the `mine` scope): every member opens the
  * pill and picks among their own plans, the pick and Desfazer reaching only their conversation with it, and goes back
- * to the workspace's AI from the card's foot. The workspace's AI itself stays the admins', on its page.
+ * to the workspace's AI from the card's foot. Whoever manages its workspace AI can pick that model here too.
  */
 export function LabModelPickerButton({ agent, className }: { agent: Agent; className?: string }) {
   const { t } = useTranslation();
@@ -66,19 +67,33 @@ export function LabModelPickerButton({ agent, className }: { agent: Agent; class
   const mayPick = isRightHand(agent) || mayPickModel(agent, me.user.id, managesAgent(agent));
   const brain = useAgentBrain(org.id, agent.id, mayPick);
   const [open, setOpen] = useState(false);
+  const [browsing, setBrowsing] = useState<BrainScope>();
   const [changing, setChanging] = useState(false);
   // The right hand's workspace AI is changed from here too, by whoever the server lets (`mayChangeAi`).
   const changesWorkspace = isRightHand(agent) && mayChangeAi(agent, me.user.id, managesAgent(agent));
+  const view = brain.data;
+  const followsWorkspace = changesWorkspace && view?.brain === "model";
+  const scope = browsing ?? (followsWorkspace ? "workspace" : "mine");
+  const workspace = useAgentBrain(
+    org.id,
+    agent.id,
+    followsWorkspace || (changesWorkspace && open && scope === "workspace"),
+    false,
+    "workspace",
+  );
   if (!thinks?.text) return null;
   // `brainLine`'s short line is "<AI> · <model>" (its `beside`). With the maker's logo in front, the pill says the
   // model alone and its effort beside it, "Opus 5.5 Alto" (the owner's reference, 9 December 2026); without a logo
   // it keeps "<AI>/<model>", so the AI is still named. The full line stays in its tip and label.
   const words = pillWords(thinks.short, thinks.mark ? providerLabel(thinks.mark) : null, t("brain.auto.label"));
-  const view = brain.data;
+  // The header describes the active model, even while browsing the other scope.
+  const active = followsWorkspace && workspace.data?.scope === "workspace" ? workspace.data : view;
   // A Gemini slug's own level is the effort that runs ("Gemini 4 Neon Alto"), never the stored one (`brainLine`).
   const effort =
     thinks.level ??
-    (view && !isAuto(view.brain === "model" ? agent.model : view.model) ? effortOf(view.brain, view.effort) : null);
+    (active && !isAuto(active.brain === "model" ? agent.model : active.model)
+      ? effortOf(active.brain, active.effort)
+      : null);
   const effortText = effort ? t(`agentPage.work.brain.efforts.${effort}`) : null;
   const named = [thinks.text, thinks.level ? null : effortText].filter(Boolean).join(" · ");
   const face = (
@@ -99,7 +114,10 @@ export function LabModelPickerButton({ agent, className }: { agent: Agent; class
       {changing && <ChangeAiDialogHost agent={agent} onClose={() => setChanging(false)} />}
       <Popover
         open={open}
-        onOpenChange={setOpen}
+        onOpenChange={(next) => {
+          if (next) setBrowsing(undefined);
+          setOpen(next);
+        }}
         side="bottom"
         align="end"
         sideOffset={8}
@@ -119,25 +137,90 @@ export function LabModelPickerButton({ agent, className }: { agent: Agent; class
         }
       >
         {open &&
-          (view ? (
+          (!view ? (
+            <div className="mpl__loading" aria-busy="true" />
+          ) : changesWorkspace ? (
+            <ManagedHandPicker
+              key={agent.id}
+              agent={agent}
+              personal={view}
+              scope={scope}
+              setScope={setBrowsing}
+              workspace={workspace}
+              onClose={() => setOpen(false)}
+              onMore={() => {
+                setOpen(false);
+                setChanging(true);
+              }}
+            />
+          ) : (
             <LabPickerBody
               agent={agent}
               view={view}
+              scope={isRightHand(agent) ? "mine" : undefined}
               onClose={() => setOpen(false)}
-              onChangeWorkspace={
-                changesWorkspace
-                  ? () => {
-                      setOpen(false);
-                      setChanging(true);
-                    }
-                  : undefined
-              }
             />
-          ) : (
-            <div className="mpl__loading" aria-busy="true" />
           ))}
       </Popover>
     </>
+  );
+}
+
+/** Open on the AI answering this DM. Inspecting the other scope never changes either choice. */
+function ManagedHandPicker({
+  agent,
+  personal,
+  scope,
+  setScope,
+  workspace,
+  onClose,
+  onMore,
+}: {
+  agent: Agent;
+  personal: AgentBrain;
+  scope: BrainScope;
+  setScope: (scope: BrainScope) => void;
+  workspace: ReturnType<typeof useAgentBrain>;
+  onClose: () => void;
+  onMore: () => void;
+}) {
+  const { t } = useTranslation();
+  const view = scope === "mine" ? personal : workspace.data;
+  const editable = workspace.data?.scope === "workspace" && workspace.data.canEdit && !workspace.isError;
+  return (
+    <div className="mpl__scoped">
+      <div className="mpl__scope">
+        <Segmented<BrainScope>
+          size="sm"
+          label={t("brain.picker.open", { agent: agent.name })}
+          value={scope}
+          onValueChange={setScope}
+          options={[
+            { value: "mine", label: t("rightHand.settings.groupMine") },
+            { value: "workspace", label: t("rightHand.settings.groupWorkspace") },
+          ]}
+        />
+        {scope === "workspace" && editable && (
+          <Button variant="ghost" size="sm" onClick={onMore}>
+            {t("brain.picker.more")}
+          </Button>
+        )}
+      </div>
+      {scope === "workspace" && workspace.isPending ? (
+        <div className="mpl__loading" aria-busy="true" />
+      ) : !view?.canEdit || (scope === "workspace" && !editable) ? (
+        <div className="mpl__head mpl__empty">
+          <span className="mpl__sub">{t(workspace.isError ? "common.loadFailed" : "common.notAllowed")}</span>
+          {scope === "workspace" && workspace.isError && (
+            <Button size="sm" onClick={() => void workspace.refetch()}>
+              {t("common.retry")}
+            </Button>
+          )}
+        </div>
+      ) : (
+        <LabPickerBody key={scope} agent={agent} view={view} scope={scope} onClose={onClose} />
+      )}
+    </div>
   );
 }
 
@@ -172,21 +255,21 @@ function LabPickerBody({
   agent,
   view,
   onClose,
-  onChangeWorkspace,
+  scope,
 }: {
   agent: Agent;
   view: AgentBrain;
   onClose: () => void;
-  onChangeWorkspace?: (() => void) | undefined;
+  scope?: BrainScope | undefined;
 }) {
   const { t, i18n } = useTranslation();
   const connect = useConnectAi();
-  const mine = useMineTarget(agent, view, onClose);
-  const picker = usePicker(agent, view, mine?.target);
+  const hand = useHandTarget(agent, view, onClose, scope);
+  const picker = usePicker(agent, view, hand?.target);
   const { choices, apiModel, effort, pick, setEffort } = picker;
-  const busy = picker.busy || Boolean(mine?.busy);
-  // The right hand's own AI is one of the person's plans: an API key is the workspace's AI, gone back to from the foot.
-  const tiles = mine ? picker.tiles.filter((x) => x.kind !== "model") : picker.tiles;
+  const busy = picker.busy || Boolean(hand?.busy);
+  // API keys belong to the workspace. A personal pick can only use a signed-in plan.
+  const tiles = scope === "mine" ? picker.tiles.filter((x) => x.kind !== "model") : picker.tiles;
   const [tile, setTileKey] = useOpenTile(tiles);
   const [q, setQ] = useState("");
   const meterText = planMeterText(t, i18n.language);
@@ -239,11 +322,11 @@ function LabPickerBody({
   const sub = meter?.line ? [meter.line, meter.alert].filter(Boolean).join(" · ") : null;
 
   return (
-    <div className="mpl__body" aria-busy={busy || undefined}>
+    <div className="mpl__body" data-empty={hand && !tile ? "" : undefined} aria-busy={busy || undefined}>
       {/* The left column (the owner's layout, 9 December 2026): the AIs as a grid of logos with "+" at its end, then
           the account it thinks with and its use, and when a change applies. The right hand with no plan of the
           person's says so in the panel, with its button there: no column. */}
-      <div className="mpl__rail" hidden={Boolean(mine && !tile)}>
+      <div className="mpl__rail" hidden={Boolean(hand && !tile)}>
         <span className="mpl__label">{t("agentFront.ai")}</span>
         <div
           className="mpl__tabs"
@@ -285,7 +368,7 @@ function LabPickerBody({
               </button>
             );
           })}
-          {connect && !mine?.held && (
+          {connect && !hand?.held && (
             <button
               type="button"
               className="mpl__tab mpl__add"
@@ -293,7 +376,7 @@ function LabPickerBody({
               title={t("brain.picker.connect")}
               onClick={() => {
                 onClose();
-                connect.open(mine ? { agentId: agent.id } : { agentId: agent.id, chat: true });
+                connect.open(hand ? { agentId: agent.id } : { agentId: agent.id, chat: true });
               }}
             >
               <Icon name="plus" size={18} />
@@ -313,19 +396,26 @@ function LabPickerBody({
             )}
           </div>
         )}
-        {!mine && <small className="mpl__applies">{t("brain.picker.applies")}</small>}
+        {!hand && <small className="mpl__applies">{t("brain.picker.applies")}</small>}
       </div>
       <div
         ref={optionsRef}
         className="mpl__panel"
         role="tabpanel"
-        aria-label={tile?.name ?? t("rightHand.settings.mine")}
+        aria-label={
+          tile?.name ?? t(scope === "workspace" ? "rightHand.settings.groupWorkspace" : "rightHand.settings.mine")
+        }
       >
-        {mine && !tile && (
+        {hand && !tile && (
           <div className="mpl__head mpl__empty">
-            <b className="mpl__title">{t("rightHand.settings.mine")}</b>
-            <span className="mpl__sub">{t("rightHand.settings.mineHelp", agentGrammar(agent.name))}</span>
-            {connect && !mine.held && (
+            <span className="mpl__sub">
+              {hand.held
+                ? t("agentSetup.firstRun.afterPlan")
+                : scope === "workspace"
+                  ? t("aiPanel.dialog.none")
+                  : t("rightHand.settings.mineHelp", agentGrammar(agent.name))}
+            </span>
+            {connect && !hand.held && (
               <Button
                 size="sm"
                 variant="default"
@@ -336,7 +426,7 @@ function LabPickerBody({
                   connect.open({ agentId: agent.id });
                 }}
               >
-                {t("rightHand.settings.connectMine")}
+                {t(scope === "workspace" ? "brain.picker.connect" : "rightHand.settings.connectMine")}
               </Button>
             )}
           </div>
@@ -442,17 +532,16 @@ function LabPickerBody({
             </div>
           </>
         )}
-        {mine && (
+        {hand && (tile || view.brain !== "model") && (
           <div className="mpl__foot mpl__mine">
-            <small className="mpl__note">{t("rightHand.settings.mineOnly", agentGrammar(agent.name))}</small>
-            {view.brain !== "model" && (
-              <Button size="sm" variant="ghost" icon="undo" disabled={busy} onClick={() => void mine.toWorkspace()}>
+            <small className="mpl__note">
+              {scope === "workspace"
+                ? t("rightHand.settings.workspaceOnly")
+                : t("rightHand.settings.mineOnly", agentGrammar(agent.name))}
+            </small>
+            {scope === "mine" && view.brain !== "model" && (
+              <Button size="sm" variant="ghost" icon="undo" disabled={busy} onClick={() => void hand.toWorkspace()}>
                 {t("rightHand.settings.useWorkspace")}
-              </Button>
-            )}
-            {onChangeWorkspace && (
-              <Button size="sm" variant="ghost" icon="swap" onClick={onChangeWorkspace}>
-                {t("aiPanel.dialog.title", agentGrammar(agent.name))}
               </Button>
             )}
           </div>
@@ -463,11 +552,10 @@ function LabPickerBody({
 }
 
 /**
- * The team's right hand's picker saves the person's own AI (`scope: "mine"`, ADR 0137 §11), never the agent's model,
- * which is the workspace's: a pick says it reached only their conversation, and "Usar a do workspace" drops their
- * plan, with Desfazer putting it back. Null for every other agent.
+ * Keep each pick, effort change and undo bound to the scope it started in (ADR 0137 §11).
+ * Only the workspace's API model is stored on the agent. "Usar a do workspace" drops a personal plan.
  */
-function useMineTarget(agent: Agent, view: AgentBrain, onClose: () => void) {
+function useHandTarget(agent: Agent, view: AgentBrain, onClose: () => void, scope: BrainScope | undefined) {
   const { t } = useTranslation();
   const { org } = useOrg();
   const api = useApi();
@@ -475,9 +563,10 @@ function useMineTarget(agent: Agent, view: AgentBrain, onClose: () => void) {
   const toast = useToast();
   const held = usePlanHold() !== null;
   const [busy, setBusy] = useState(false);
-  if (!isRightHand(agent)) return null;
-  const apply = async (brain: Parameters<typeof api.agents.setBrain>[2] | null) => {
-    if (brain) await api.agents.setBrain(org.id, agent.id, { ...brain, scope: "mine" });
+  if (!scope) return null;
+  const apply: BrainTarget["apply"] = async (brain, model) => {
+    if (brain) await api.agents.setBrain(org.id, agent.id, { ...brain, scope });
+    if (scope === "workspace" && model !== undefined) await api.agents.update(org.id, agent.id, { model });
   };
   const refresh = () => {
     for (const key of [keys.agentBrain(org.id, agent.id), keys.agents(org.id), keys.aiStatus(org.id)])
@@ -488,7 +577,7 @@ function useMineTarget(agent: Agent, view: AgentBrain, onClose: () => void) {
     apiModel: agent.model,
     thinks: null,
     apply,
-    saved: (label) => thinksWithLine(t, "mine", agent.name, label),
+    saved: (label) => thinksWithLine(t, scope, agent.name, label),
   };
   const toWorkspace = async () => {
     const back = modelPickerUndo(
