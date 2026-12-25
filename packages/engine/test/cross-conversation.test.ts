@@ -12,6 +12,7 @@ import {
   createArtifact,
   createChannel,
   drainOutbox,
+  fileLink,
   listArtifacts,
   listMessages,
   openDm,
@@ -88,6 +89,10 @@ describe("work done in other conversations", () => {
     expect(shared?.content).toContain("bringing it over from our DM");
     const copies = (await f.db.select().from(schema.artifacts)).filter((a) => a.channelId === f.general.id);
     expect(copies.map((a) => a.title)).toEqual(["Relatório semanal de visitas"]);
+    const copy = copies[0];
+    if (!copy) throw new Error("Missing file in the destination channel");
+    expect(shared?.content).toContain(fileLink(f.org.id, copy.id));
+    expect(shared?.content).not.toContain(fileLink(f.org.id, originalId));
     const reply = (await listMessages(f.db, f.owner.id, f.org.id, f.general.id)).at(-1);
     expect(reply?.meta.artifacts).toEqual([{ id: copies[0]?.id, version: 1, title: "Relatório semanal de visitas" }]);
     const audit = await f.db.select().from(schema.auditLog);

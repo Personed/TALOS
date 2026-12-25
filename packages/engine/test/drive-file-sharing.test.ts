@@ -11,6 +11,7 @@ import {
   deleteArtifact,
   duplicateLiveFile,
   ForbiddenError,
+  fileLinkLine,
   fileReach,
   getArtifact,
   indexSource,
@@ -239,15 +240,15 @@ describe("a file of the Drive itself (ADR 0157, amendment 2026-11-17)", () => {
   test("fileReach tells an agent who sees a Drive file", async () => {
     const { bia, caio, sheet, share } = await world();
     expect(await fileReach(f.db, f.org.id, sheet.id)).toBe(
-      "It is in the workspace's shared Drive: everyone in the workspace sees it.",
+      `It is in the workspace's shared Drive: everyone in the workspace sees it. ${fileLinkLine(f.org.id, sheet.id)}`,
     );
     await share(bia.id, { mode: "conversation" });
     expect(await fileReach(f.db, f.org.id, sheet.id)).toBe(
-      "It is in the Drive, not shared with the whole workspace: only bia and administrators see it.",
+      `It is in the Drive, not shared with the whole workspace: only bia and administrators see it. ${fileLinkLine(f.org.id, sheet.id)}`,
     );
     await share(bia.id, { mode: "people", userIds: [caio.id] });
     expect(await fileReach(f.db, f.org.id, sheet.id)).toBe(
-      "It is in the Drive, not shared with the whole workspace: only bia, caio and administrators see it.",
+      `It is in the Drive, not shared with the whole workspace: only bia, caio and administrators see it. ${fileLinkLine(f.org.id, sheet.id)}`,
     );
   });
 });

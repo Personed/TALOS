@@ -322,7 +322,7 @@ function fullGuidance(names: ReadonlySet<string>, loaded: ReadonlySet<string>, n
   }
   if (loaded.has("share_artifact")) {
     out.push(
-      "- A request for a file you already made (here, in a DM or in another channel): find it with `list_artifacts` and bring it with `share_artifact` instead of creating it again.",
+      "- A request for a file you already made (here, in a DM or in another channel): find it with `list_artifacts` and bring it with `share_artifact` instead of creating it again. Link a file only by the address a tool gave.",
     );
   }
   return out;
@@ -393,7 +393,9 @@ function compactGuidance(names: ReadonlySet<string>, loaded: ReadonlySet<string>
       "each file in its project's folder (`folder`, reuse drive_folders), working files as `draft`, your loose files filed (file_artifacts) or trashed (trash_artifacts)",
     );
   if (loaded.has("share_artifact"))
-    drive.push("a file you already made: list_artifacts + share_artifact, never made again");
+    drive.push(
+      "a file you already made: list_artifacts + share_artifact, never made again, link only as the tool shows",
+    );
   if (drive.length > 0) out.push(`- Drive: ${drive.join("; ")}.`);
   return out;
 }

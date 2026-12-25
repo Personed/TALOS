@@ -15,6 +15,7 @@ import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from ".
 import { formatBytes } from "./format";
 import { pictureSize } from "./image-size";
 import type { MachineCaller } from "./machine-hub";
+import { fileLinkLine } from "./message-links";
 import { type ComputerHandle, withConnectedMachine } from "./sandbox";
 import { BUILTIN_SCOPES, freshGrantedKeys, isAllowed, toolAccess } from "./tools/scopes";
 import type { ToolContext, ToolOutput } from "./tools/types";
@@ -412,7 +413,7 @@ export async function shareSavedFile(
     return {
       content:
         landed?.channelId === ctx.channelId
-          ? `${saved.content} It is shown in this conversation: its card goes with your reply ("${done.title}" in the Drive, ${formatBytes(done.size)}, artifact ${done.id}).`
+          ? `${saved.content} It is shown in this conversation: its card goes with your reply ("${done.title}" in the Drive, ${formatBytes(done.size)}, artifact ${done.id}). ${fileLinkLine(ctx.orgId, done.id)}`
           : `${saved.content} Saved as "${done.title}" (${formatBytes(done.size)}), artifact ${done.id}. ${await fileReach(ctx.db, ctx.orgId, done.id)}`,
       data: {
         ...saved.data,
