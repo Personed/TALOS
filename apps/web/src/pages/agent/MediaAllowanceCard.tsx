@@ -3,7 +3,7 @@ import { managesAgent } from "@talos/client/lib/audience";
 import { Card, Select, SettingRow } from "@talos/ui";
 import { useTranslation } from "react-i18next";
 import { useOrg } from "@/components/org-context";
-import { useMediaOn } from "@/components/SidebarSetup";
+import { usePaidMediaOn } from "@/components/sidebar-setup-hooks";
 import { useToast } from "@/lib/toast";
 import { CardHead, useAgentEdit } from "./context";
 
@@ -25,7 +25,7 @@ export function MediaAllowanceCard() {
   const { agent } = useAgentEdit();
   const update = useUpdateAgent(org.id, agent.id);
   const toast = useToast();
-  const on = useMediaOn();
+  const on = usePaidMediaOn();
   if (agent.mediaMonthlyCredits === undefined) return null;
   const editable = managesAgent(agent);
   const fmt = (n: number) => n.toLocaleString(i18n.language);

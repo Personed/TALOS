@@ -1,6 +1,7 @@
 import { and, type Database, type Executor, eq, inArray, isNull, schema, sql } from "@talos/db";
 import type { ArtifactActor, ArtifactAuthor, ArtifactDeps } from "./artifacts";
 import { recordAudit } from "./audit";
+import { actingFor } from "./audit-chain";
 import { UUID } from "./authority";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "./errors";
 import { publishListChanged } from "./events";
@@ -234,7 +235,7 @@ async function insertFolder(
     }
     await recordAudit(tx, {
       orgId,
-      actor: by,
+      ...(by.type === "person" ? actingFor(by.id) : { actor: by }),
       action: "drive.folder_created",
       target: { type: "drive_folder", id: row.id },
       details: { name, parentId },

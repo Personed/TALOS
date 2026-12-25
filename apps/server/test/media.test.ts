@@ -159,13 +159,19 @@ async function start(zim: ZimMedia | null) {
   return { owner, base: `/api/app/organizations/${orgId}`, orgId };
 }
 
-test("without the service: no flag, and the routes answer media.off", async () => {
+test("without a generator, the local library stays available and starting a job is disabled", async () => {
   const { owner, base } = await start(null);
   const config = (await (await owner("/api/app/auth-config")).json()) as { zimMedia: boolean };
   expect(config.zimMedia).toBe(false);
   const res = await owner(`${base}/media`);
-  expect(res.status).toBe(404);
-  expect(((await res.json()) as { error: { code: string } }).error.code).toBe("media.off");
+  expect(res.status).toBe(200);
+  expect(await res.json()).toEqual({ local: true, models: [], packs: [], balance: 0, canTopUp: false });
+  expect(await (await owner(`${base}/media/generations`)).json()).toEqual({ generations: [] });
+  const startJob = await owner(`${base}/media/generations`, {
+    json: { model: "talos-sd", prompt: "sky", clientId: "click-0001" },
+  });
+  expect(startJob.status).toBe(404);
+  expect(await startJob.json()).toMatchObject({ error: { code: "media.off" } });
 });
 
 test("a person generates an image: charged once, saved to the Drive, listed as theirs", async () => {

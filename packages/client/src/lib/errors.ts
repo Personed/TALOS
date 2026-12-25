@@ -486,6 +486,7 @@ const KNOWN = {
   "media.no_credits": "errors.wallet.noCredits",
   "media.refused": "errors.wallet.refused",
   "media.unavailable": "errors.wallet.serviceUnavailable",
+  "media.local_unavailable": "mediaGen.unreached.title",
   // A reference for media generation (ADR doug-0011): too large, or not a picture, a video or an audio file.
   "media.ref_too_large": "errors.media.refTooLarge",
   "media.ref_type": "errors.media.refType",

@@ -507,6 +507,7 @@ export function accountRoutes(deps: AppDeps) {
               description:
                 "The portal is this server's own (docs/adr/doug-0031-embedded-approval-portal.md), not a bridge's: the workspace manages its clients and their links here.",
             }),
+            mediaLibrary: z.boolean(),
             zimMedia: z.boolean().openapi({
               description:
                 "This server generates images and videos from a credit wallet (ZIM_MEDIA_URL, ADR doug-0011, or through TALOS's wallet relay while it answers, docs/adr/doug-0135-doug-wallet.md): the apps show the Mídia page.",
@@ -591,6 +592,7 @@ export function accountRoutes(deps: AppDeps) {
           // A relay that isn't there shows nothing new (doug-0135 §7): Mídia while it doesn't answer, and the wallet
           // itself on a server that never reached one (a new installation while TALOS's relay is off has no wallet,
           // rather than a page saying it didn't answer). One that did keeps its page, which says when the relay is away.
+          mediaLibrary: Boolean(deps.extras?.artifacts),
           zimMedia: Boolean(deps.adapters.zimMedia) && (deps.adapters.zimMedia?.available?.() ?? true),
           wallet: (deps.adapters.zimMedia?.known?.() ?? true) ? (deps.adapters.zimMedia?.mode ?? null) : null,
           walletUnreached: deps.adapters.zimMedia?.known?.() === false,

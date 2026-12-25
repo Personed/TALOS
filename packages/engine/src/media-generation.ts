@@ -619,6 +619,16 @@ export async function settleGeneration(
       );
     return failed ?? row;
   }
+  return saveGeneratedFile(deps, row, () => zim.file(row.orgId, row.id), options);
+}
+
+/** Both the private worker and wallet use the same claim and Drive permissions. */
+export async function saveGeneratedFile(
+  deps: MediaDeps,
+  row: MediaRow,
+  load: () => Promise<{ bytes: Uint8Array; contentType: string }>,
+  options: { post: boolean },
+): Promise<MediaRow> {
   // Claim it: two workers finishing the same generation save one file. `finished_at` on a running row is the claim,
   // and one older than five minutes is a save that died halfway.
   const [fresh] = await deps.db
@@ -634,15 +644,19 @@ export async function settleGeneration(
     .returning();
   if (!fresh) return (await rowOf(deps.db, row.orgId, row.id)) ?? row;
   try {
-    return await saveFile(deps, zim, fresh, options);
+    return await saveFile(deps, await load(), fresh, options);
   } catch (error) {
     await deps.db.update(mediaGenerations).set({ finishedAt: null }).where(eq(mediaGenerations.id, row.id));
     throw error;
   }
 }
 
-async function saveFile(deps: MediaDeps, zim: ZimMedia, row: MediaRow, options: { post: boolean }): Promise<MediaRow> {
-  const file = await zim.file(row.orgId, row.id);
+async function saveFile(
+  deps: MediaDeps,
+  file: { bytes: Uint8Array; contentType: string },
+  row: MediaRow,
+  options: { post: boolean },
+): Promise<MediaRow> {
   const ext = EXT[file.contentType] ?? (row.kind === "video" ? "mp4" : "png");
   const actor: ArtifactActor | null =
     row.agentId && row.channelId
@@ -663,7 +677,9 @@ async function saveFile(deps: MediaDeps, zim: ZimMedia, row: MediaRow, options: 
     }.${ext}`,
     contentType: file.contentType,
     bytes: file.bytes,
-    note: `${row.model} · ${row.credits} créditos · geração ${row.id}`,
+    note: row.credits
+      ? `${row.model} · ${row.credits} créditos · geração ${row.id}`
+      : `${row.model} · geração ${row.id}`,
   });
   await fileInMediaFolder(deps, actor, row, artifact.id);
   const [done] = await deps.db
@@ -903,7 +919,8 @@ export async function refreshPersonGeneration(deps: MediaDeps, orgId: string, us
   // Any member may follow one: what it became is a Drive file, and the Drive decides who opens it.
   if (!row) throw new NotFoundError("Generation not found");
   void userId;
-  if (row.status !== "running" || !deps.zimMedia) return mediaRowView(row);
+  if (row.status !== "running" || !deps.zimMedia || row.model === "talos-sd" || row.model === "talos-wan")
+    return mediaRowView(row);
   const generation = await deps.zimMedia.generation(orgId, id);
   return mediaRowView(await settleGeneration(deps, row, generation, { post: Boolean(row.agentId) }));
 }

@@ -88,6 +88,7 @@ import {
   type LiveVoiceDeps,
 } from "@talos/engine/live-voice";
 import { createRelayVoice, createRelayVoiceClient } from "@talos/engine/live-voice-wallet";
+import { LOCAL_MEDIA_JOB, localMediaHandler } from "@talos/engine/local-media";
 import { MACHINE_CALIBRATION_JOB, machineCalibrationHandler } from "@talos/engine/machine-calibration";
 import { createMachineHub } from "@talos/engine/machine-hub";
 import { cliMcpPolicyForTurn } from "@talos/engine/machine-mcps";
@@ -1836,6 +1837,7 @@ export function buildEngine(o: EngineOptions) {
       messageId,
     );
   };
+  handlers[LOCAL_MEDIA_JOB] = localMediaHandler(media, config.TALOS_MEDIA_DIR);
   handlers[MEDIA_POLL_JOB] = mediaPollHandler(media);
   // An agent's portraits and animated states (docs/adr/doug-0167-animated-agent-pictures.md).
   handlers[AGENT_PICTURE_JOB] = agentPicturePollHandler({

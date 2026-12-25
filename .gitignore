@@ -40,3 +40,7 @@ apps/mobile/modules/*/android/.gradle/
 # The commit's export for the image's source offer, made before a build (docs/adr/doug-0125-source-offer.md).
 .source-offer/*
 !.source-offer/README.md
+
+# Private, local-only generation requests, results and weights
+/media-spool/
+/media-models/

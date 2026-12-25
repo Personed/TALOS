@@ -415,7 +415,9 @@ export interface AuthConfig {
    * manages its clients and their links here (`GET …/portal-clients`). Absent from an older server.
    */
   approvalPortalEmbedded?: boolean;
-  /** The server generates images and videos from a credit wallet (ADR doug-0011): the apps show Mídia. */
+  /** The workspace can browse saved generations independently of a generator. */
+  mediaLibrary?: boolean;
+  /** The server generates images and videos from a credit wallet (ADR doug-0011). */
   zimMedia?: boolean;
   /**
    * How the server reaches Doug Wallet (docs/adr/doug-0135-doug-wallet.md §2): `direct`, `relay` (through TALOS's

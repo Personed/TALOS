@@ -5315,7 +5315,7 @@
     "title": "Doug Wallet",
     "unreached": {
       "title": "Die Wallet ist noch nicht verfügbar",
-      "text": "Dieser Server hat talos.app nicht erreicht. Er versucht es weiter."
+      "text": "Der Server versucht weiterhin, die Wallet zu erreichen."
     },
     "available": "Verfügbares Guthaben",
     "credits_one": "Credit",
@@ -23736,15 +23736,15 @@
   },
   "mediaGen": {
     "unreached": {
-      "title": "Wir konnten talos.app nicht erreichen",
-      "text": "Bilder und Videos werden über talos.app erzeugt. Prüfe, ob dieser Server https://talos.app (Port 443) erreicht, und versuche es noch einmal."
+      "title": "Der Mediengenerator antwortet nicht",
+      "text": "Versuche es gleich noch einmal. Dein Verlauf bleibt verfügbar."
     },
     "off": {
-      "title": "Medien sind hier nicht eingerichtet",
-      "text": "Bilder und Videos zu erstellen braucht den Mediendienst, und der ist noch nicht eingerichtet."
+      "title": "Lokale Generierung ist nicht eingerichtet",
+      "text": "Bitte die Administration, den TALOS-Generator zu aktivieren und ein Bild- oder Videomodell zu installieren."
     },
     "title": "Medien",
-    "subtitle": "Bilder und Videos mit KI erstellen, bezahlt mit den Credits des Workspace",
+    "subtitle": "Bilder und Videos des Arbeitsbereichs",
     "credits_one": "{{formatted}} Credit",
     "credits_other": "{{formatted}} Credits",
     "form": "Erstellen",

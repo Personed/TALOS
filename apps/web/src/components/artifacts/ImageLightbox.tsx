@@ -10,7 +10,7 @@ import { useTranslation } from "react-i18next";
 import { useApi } from "@/api/context";
 import { ActorAvatar } from "@/components/AgentAvatar";
 import { useOrg } from "@/components/org-context";
-import { useMediaOn } from "@/components/sidebar-setup-hooks";
+import { usePaidMediaOn } from "@/components/sidebar-setup-hooks";
 import { useMatchMedia } from "@/hooks/useMatchMedia";
 import { copyText } from "@/lib/context-menu";
 import { useToast } from "@/lib/toast";
@@ -86,7 +86,7 @@ export function ImageLightbox({
   const toast = useToast();
   const navigate = useNavigate();
   const authorName = useAuthorName();
-  const mediaOn = useMediaOn();
+  const mediaOn = usePaidMediaOn();
   const sheet = useMatchMedia(SHEET_QUERY);
   const [infoOpen, setInfoOpen] = useState(startWithDetails && !sheet);
   const g = a.generation ?? null;

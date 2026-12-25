@@ -16,7 +16,7 @@ import { useDirectory } from "@/hooks/useDirectory";
 import { useNavigationSide } from "@/lib/navigation-side";
 import { planMeterText } from "@/lib/plan-usage";
 import { useOrg } from "../org-context";
-import { useMediaOn } from "../sidebar-setup-hooks";
+import { usePaidMediaOn } from "../sidebar-setup-hooks";
 import { useWalletOn } from "../wallet/wallet-links";
 import {
   apiBudgetLevel,
@@ -259,7 +259,7 @@ function useRailUsageData() {
   const keys = useCredentials(org.id, can(org, "manage_credentials")).data;
   const walletOn = useWalletOn();
   const wallet = useWallet(org.id, walletOn).data;
-  const mediaOn = useMediaOn() && !walletOn;
+  const mediaOn = usePaidMediaOn() && !walletOn;
   const media = useMediaOverview(org.id, mediaOn).data;
 
   const { rows, ringRows, otherRows } = buildRailUsageRows({

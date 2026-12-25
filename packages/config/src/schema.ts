@@ -1005,10 +1005,20 @@ export const envVars = {
     section: "Connectors",
     secret: true,
   },
+  TALOS_MEDIA_DIR: {
+    schema: z
+      .string()
+      .regex(/^\/[^\0]+$/, "must be an absolute directory path")
+      .optional(),
+    description:
+      "Dedicated private directory shared only with the offline TALOS media worker (ADR 9016). Enables local text-to-image and text-to-video in Mídia with the installed models. Disables the wallet relay. Leave unset for the library alone.",
+    section: "Connectors",
+    example: "/run/talos-media",
+  },
   ZIM_MEDIA_URL: {
     schema: z.url({ protocol: /^https?$/ }).optional(),
     description:
-      "Address of the Zim Mídia service, optional: image and video generation (Seedance, Kling, Veo, Nano Banana, GPT Image, Muse and others) paid from a credit wallet per workspace, topped up with Mercado Pago. With it and `ZIM_MEDIA_SECRET`, the workspace gets the Mídia page and agents get `generate_image` and `generate_video`. The provider keys and the wallet stay in that service; only this server calls it. Unset (default): no media generation anywhere.",
+      "Address of the Zim Mídia service, optional: image and video generation (Seedance, Kling, Veo, Nano Banana, GPT Image, Muse and others) paid from a credit wallet per workspace, topped up with Mercado Pago. With it and `ZIM_MEDIA_SECRET`, the workspace gets the Mídia page and agents get `generate_image` and `generate_video`. The provider keys and the wallet stay in that service; only this server calls it. Mutually exclusive with `TALOS_MEDIA_DIR`.",
     section: "Connectors",
     example: "https://media.example.com",
   },
@@ -1028,9 +1038,9 @@ export const envVars = {
           .refine((u) => u.startsWith("https://"), "must be an https URL")
           .transform((u) => u.replace(/\/+$/, "")),
       ])
-      .default("https://talos.app/api/wallet-relay/v1"),
+      .default("off"),
     description:
-      "Doug Wallet through TALOS (docs/adr/doug-0135-doug-wallet.md): a server without `ZIM_MEDIA_URL` and `ZIM_MEDIA_SECRET` reaches the credit wallet and the paid services that aren't an agent's brain (images and videos, the fixed IP, and the house services as TALOS adds them) through TALOS's wallet relay, paid by each workspace in credits. The server registers there on first use, no account needed, sending its `PUBLIC_URL` and version; what a wallet-paid service needs then passes through TALOS's site to its provider, which keeps only what each call cost. Default: `https://talos.app/api/wallet-relay/v1` with `NODE_ENV=production` (the image, the installer's compose file, the desktop app); `off` otherwise, so a test or a development server registers nowhere unless this is set. `off` turns it off (no wallet, as before).",
+      "Optional HTTPS address of an operator-provisioned wallet relay for paid services. Off by default in all environments. The retired public defaults are ignored. An explicit relay registers the installation and receives service requests. Local media needs no relay.",
     section: "Connectors",
   },
   MARKETPLACE_FEED_URL: {

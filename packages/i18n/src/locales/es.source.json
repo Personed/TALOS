@@ -13293,7 +13293,7 @@
     "value": "The wallet isn't available yet"
   },
   "wallet.unreached.text": {
-    "value": "This server hasn't reached talos.app. It keeps trying."
+    "value": "The server is still trying to reach the wallet."
   },
   "wallet.available": {
     "value": "Available balance"
@@ -57336,22 +57336,22 @@
     "value": "Ask before sending"
   },
   "mediaGen.unreached.title": {
-    "value": "We couldn't talk to talos.app"
+    "value": "The media generator did not respond"
   },
   "mediaGen.unreached.text": {
-    "value": "Making images and videos goes through talos.app. Check this server's access to https://talos.app (port 443) and try again."
+    "value": "Try again in a moment. Your history is still available."
   },
   "mediaGen.off.title": {
-    "value": "Media isn't set up here"
+    "value": "Local generation is not set up"
   },
   "mediaGen.off.text": {
-    "value": "Making images and videos needs the media service, and it hasn't been set up yet."
+    "value": "Ask your administrator to enable the TALOS generator and install an image or video model."
   },
   "mediaGen.title": {
     "value": "Media"
   },
   "mediaGen.subtitle": {
-    "value": "Generate images and videos with AI, paid with the workspace's credits"
+    "value": "Workspace images and videos"
   },
   "mediaGen.credits": {
     "value": {

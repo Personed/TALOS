@@ -3,6 +3,7 @@ import { MEDIA_MODE_PATTERN, type ZimMedia, ZimMediaError } from "@talos/adapter
 import { catalogModeNames } from "@talos/engine";
 import { workspaceReturnPath } from "@talos/engine/billing-link";
 import { ValidationError } from "@talos/engine/errors";
+import { localMediaCatalog, startLocalMedia } from "@talos/engine/local-media";
 import {
   driveMediaRef,
   listMediaGenerations,
@@ -23,7 +24,7 @@ import { type AppDeps, body, createAppRouter, errors, json, OrgParams, requireSe
 
 /**
  * The Mídia page (ADR doug-0011): the workspace's credit wallet, its top-ups through Mercado Pago and the images and
- * videos people generate. Everything goes through the Zim Mídia service; no address of it reaches a browser.
+ * videos people generate. Local generation (ADR 9016) and Drive history need no wallet.
  */
 const tags = ["Media"];
 
@@ -172,6 +173,7 @@ const TopupParams = OrgParams.extend({
 
 export function mediaRoutes(deps: AppDeps) {
   const { db, adapters } = deps;
+  const localDir = deps.config.TALOS_MEDIA_DIR;
   /** A mode no model of the catalog lists: refused here, before any file or credit moves. */
   const unlistedMode = async (zim: ZimMedia | null | undefined, mode: string | undefined) =>
     Boolean(mode && zim && !catalogModeNames((await mediaCatalog(zim, db)).models).includes(mode));
@@ -179,10 +181,10 @@ export function mediaRoutes(deps: AppDeps) {
   app.use("/organizations/*", requireSession(deps.auth));
 
   const mediaDeps = (): MediaDeps | null =>
-    adapters.zimMedia && deps.extras?.artifacts
+    deps.extras?.artifacts
       ? {
           db,
-          zimMedia: adapters.zimMedia,
+          zimMedia: adapters.zimMedia ?? null,
           artifacts: deps.extras.artifacts,
           observeWallet: deps.extras.wallet?.wallet.observe ?? null,
         }
@@ -213,12 +215,13 @@ export function mediaRoutes(deps: AppDeps) {
       path: "/organizations/{orgId}/media",
       tags,
       security,
-      summary: "The models, their prices in credits, the top-up packs and the wallet's balance (members)",
+      summary: "Available media models, with balance and top-up packs for paid installations (members)",
       request: { params: OrgParams },
       responses: {
         200: json(
           z.object({
             balance: z.number().int(),
+            local: z.boolean().optional(),
             models: z.array(Model),
             packs: z.array(Pack),
             canTopUp: z.boolean(),
@@ -234,6 +237,11 @@ export function mediaRoutes(deps: AppDeps) {
       const { orgId } = c.req.valid("param");
       const membership = await requirePermission(db, c.get("user").id, orgId, "read");
       const media = mediaDeps();
+      if (media && (localDir || !media.zimMedia)) {
+        const models = localDir ? await localMediaCatalog(localDir) : [];
+        if (!models) return apiError(c, 502, "media.local_unavailable", "O gerador local não está respondendo.");
+        return c.json({ local: true, models, balance: 0, packs: [], canTopUp: false }, 200);
+      }
       if (!media?.zimMedia) return mediaOff(c);
       try {
         const [catalog, wallet] = await Promise.all([mediaCatalog(media.zimMedia, db), media.zimMedia.balance(orgId)]);
@@ -316,7 +324,6 @@ export function mediaRoutes(deps: AppDeps) {
       const { orgId } = c.req.valid("param");
       const userId = c.get("user").id;
       await requirePermission(db, userId, orgId, "read");
-      if (!adapters.zimMedia) return mediaOff(c);
       const mine = c.req.valid("query").mine === "1";
       return c.json({ generations: await listMediaGenerations(db, orgId, mine ? { userId } : {}) }, 200);
     },
@@ -385,7 +392,7 @@ export function mediaRoutes(deps: AppDeps) {
       const { orgId } = c.req.valid("param");
       await requirePermission(db, c.get("user").id, orgId, "read");
       const media = mediaDeps();
-      if (!media) return mediaOff(c);
+      if (!media?.zimMedia) return mediaOff(c);
       const file: unknown = c.req.valid("form").file;
       if (!(file instanceof File)) throw new ValidationError("Send the file in the field file", "media.ref_file");
       if (file.size > MEDIA_REF_BYTES) return apiError(c, 413, "media.ref_too_large", TOO_LARGE.video);
@@ -436,7 +443,7 @@ export function mediaRoutes(deps: AppDeps) {
       const userId = c.get("user").id;
       await requirePermission(db, userId, orgId, "read");
       const media = mediaDeps();
-      if (!media) return mediaOff(c);
+      if (!media?.zimMedia) return mediaOff(c);
       try {
         // The Drive reads it as this person: a file they can't open answers as the Drive answers it.
         const ref = await driveMediaRef(media, orgId, userId, c.req.valid("json").artifactId);
@@ -516,11 +523,18 @@ export function mediaRoutes(deps: AppDeps) {
     async (c) => {
       const { orgId } = c.req.valid("param");
       const user = c.get("user");
-      await requirePermission(db, user.id, orgId, "read");
+      await requirePermission(db, user.id, orgId, localDir ? "upload_files" : "read");
       const media = mediaDeps();
-      if (!media) return mediaOff(c);
+      if (!media || (!localDir && !media.zimMedia)) return mediaOff(c);
       const limit = await adapters.rateLimiter.consume(`media-start:${user.id}`, MEDIA_STARTS_PER_PERSON);
       if (!limit.allowed) return apiError(c, 429, "rate_limited", "Muitas gerações de uma vez. Espere um minuto.");
+      if (localDir) {
+        const models = await localMediaCatalog(localDir);
+        if (!models) return apiError(c, 502, "media.local_unavailable", "O gerador local não está respondendo.");
+        const row = await startLocalMedia(db, models, orgId, user.id, c.req.valid("json"));
+        deps.wakeWorkers?.();
+        return c.json({ generation: mediaRowView(row), balance: 0 }, 200);
+      }
       const { clientId, refs, firstFrame, lastFrame, videoRefs, audioRefs, ...request } = c.req.valid("json");
       try {
         if (await unlistedMode(media.zimMedia, request.mode)) return apiError(c, 400, "media.mode", UNLISTED_MODE);

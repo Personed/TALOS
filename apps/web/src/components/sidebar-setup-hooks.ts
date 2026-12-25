@@ -41,8 +41,12 @@ export function useTeamFirst(orgId: string, personal: boolean) {
   return !personal && (!portalOn || overview.isError || overview.data?.clients.length === 0);
 }
 
-/** Whether the server generates images and videos from a credit wallet (ADR doug-0011): Mídia is a tool only there. */
-export const useMediaOn = () => useAuthConfig().data?.zimMedia === true;
+/** History is independent of generation. Older servers only advertise the paid service. */
+export function useMediaOn() {
+  const config = useAuthConfig().data;
+  return config?.mediaLibrary === true || config?.zimMedia === true;
+}
+export const usePaidMediaOn = () => useAuthConfig().data?.zimMedia === true;
 
 /** Whether installable Mini-Apps are turned on for this server (`LOCAL_APPS`, ADR doug-0133). */
 export const useLocalAppsOn = () => useAuthConfig().data?.localApps === true;

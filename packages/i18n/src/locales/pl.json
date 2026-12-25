@@ -5758,7 +5758,7 @@
     "title": "Doug Wallet",
     "unreached": {
       "title": "Portfel nie jest jeszcze dostępny",
-      "text": "Ten serwer nie połączył się z talos.app. Nadal próbuje."
+      "text": "Serwer nadal próbuje połączyć się z portfelem."
     },
     "available": "Dostępne saldo",
     "credits_one": "kredyt",
@@ -25110,15 +25110,15 @@
   },
   "mediaGen": {
     "unreached": {
-      "title": "Nie udało się połączyć z talos.app",
-      "text": "Tworzenie obrazów i filmów przechodzi przez talos.app. Sprawdź, czy ten serwer ma dostęp do https://talos.app (port 443), i spróbuj ponownie."
+      "title": "Generator multimediów nie odpowiada",
+      "text": "Spróbuj ponownie za chwilę. Historia jest nadal dostępna."
     },
     "off": {
-      "title": "Media nie są tu skonfigurowane",
-      "text": "Tworzenie obrazów i filmów wymaga usługi mediów, która nie jest jeszcze skonfigurowana."
+      "title": "Nie skonfigurowano lokalnego generowania",
+      "text": "Poproś administratora o włączenie generatora TALOS i zainstalowanie modelu do tworzenia obrazów lub filmów."
     },
     "title": "Media",
-    "subtitle": "Twórz obrazy i filmy z AI, opłacane kredytami przestrzeni roboczej",
+    "subtitle": "Obrazy i filmy w obszarze roboczym",
     "credits_one": "{{formatted}} kredyt",
     "credits_few": "{{formatted}} kredyty",
     "credits_many": "{{formatted}} kredytów",

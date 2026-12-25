@@ -44,3 +44,6 @@ apps/mobile/.expo
 **/*.jks
 **/*.keystore
 **/credentials.json
+
+media-spool
+media-models

@@ -28,7 +28,8 @@ export function MediaScreen() {
   const [scope, setScope] = useState<"mine" | "all">("mine");
   const list = useMediaGenerations(orgId, scope === "mine");
   const pull = usePullRefresh(() => Promise.all([overview.refetch(), list.refetch()]));
-  const data = overview.data;
+  const data = overview.isError ? undefined : overview.data;
+  const ready = Boolean(data?.models.length);
   const topUp = useTopUp(orgId, data?.packs ?? []);
   const { width } = useWindowDimensions();
   const side = tileSide(width, 3, GAP);
@@ -39,18 +40,18 @@ export function MediaScreen() {
     <PushedLargeTitle
       title={t("mediaGen.title")}
       grouped
-      right={data ? <IconButton icon="plus" label={w.newLabel} onPress={() => openNewMedia()} /> : undefined}
+      right={ready ? <IconButton icon="plus" label={w.newLabel} onPress={() => openNewMedia()} /> : undefined}
       refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} />}
     >
       <View style={styles.in}>
         {overview.isLoading ? (
           <SkeletonList rows={2} />
-        ) : !data && mediaUnreached(overview.error) ? (
+        ) : mediaUnreached(overview.error) || isGone(overview.error) || (data?.local && !ready) ? (
           <EmptyState
             size="panel"
             icon="image"
-            title={t("mediaGen.unreached.title")}
-            subtitle={t("mediaGen.unreached.text")}
+            title={t(mediaUnreached(overview.error) ? "mediaGen.unreached.title" : "mediaGen.off.title")}
+            subtitle={t(mediaUnreached(overview.error) ? "mediaGen.unreached.text" : "mediaGen.off.text")}
             action={
               <Button
                 variant="secondary"
@@ -61,9 +62,6 @@ export function MediaScreen() {
               />
             }
           />
-        ) : !data && isGone(overview.error) ? (
-          // A server with no media generation says so: there is nothing to try again.
-          <EmptyState size="panel" icon="image" title={t("mediaGen.off.title")} subtitle={t("mediaGen.off.text")} />
         ) : !data ? (
           <View style={styles.center}>
             <Text tone="muted" style={styles.centerText}>
@@ -76,7 +74,7 @@ export function MediaScreen() {
               onPress={() => void overview.refetch()}
             />
           </View>
-        ) : (
+        ) : data.local ? null : (
           <GroupedList>
             <GroupedRow
               icon="wallet"
@@ -96,7 +94,7 @@ export function MediaScreen() {
             ) : null}
           </GroupedList>
         )}
-        {data ? (
+        {data || list.data ? (
           <>
             <Segmented
               wide
@@ -121,7 +119,7 @@ export function MediaScreen() {
                   onPress={() => void list.refetch()}
                 />
               </View>
-            ) : items.length === 0 ? (
+            ) : !ready && !items.length ? null : items.length === 0 ? (
               <EmptyState
                 size="panel"
                 icon="image"
