@@ -731,7 +731,7 @@ function Bubble({
         {words && <BubbleText text={message.body} room={timeOnLine} />}
         {failed && (
           <div className="wa-msg__failed" role="alert">
-            <span className="wa-msg__failed-text">
+            <span className="wa-msg__failed-text ac-iconline">
               <Icon name="alert" size={14} />
               <span>{message.status === "uncertain" ? w.tick.uncertain : message.errorText || w.message.failed}</span>
             </span>

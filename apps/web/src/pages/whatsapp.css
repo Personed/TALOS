@@ -1089,7 +1089,8 @@ a.wa-bubble__file {
   background: var(--warn-soft);
   color: var(--warn);
 }
-.wa-tick[data-status="failed"] {
+.wa-tick[data-status="failed"],
+.wa-tick[data-status="uncertain"] {
   color: var(--danger);
 }
 .wa-msg[data-failed="true"] .wa-bubble {
@@ -1108,15 +1109,10 @@ a.wa-bubble__file {
   color: var(--danger);
   font-size: var(--text-xs);
 }
-.wa-msg__failed-text {
-  display: inline-flex;
-  align-items: center;
+.wa-msg__failed-text.ac-iconline {
   gap: var(--space-1);
   min-width: 0;
   overflow-wrap: anywhere;
-}
-.wa-msg__failed-text .ac-icon {
-  flex: none;
 }
 .wa-msg__failed-actions {
   display: inline-flex;
