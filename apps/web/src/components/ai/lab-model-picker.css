@@ -86,11 +86,37 @@ html[data-theme="light"] .ac-menu.ac-popover.mpl {
 .mpl__loading {
   height: 240px;
 }
+.mpl__scoped {
+  display: flex;
+  flex-direction: column;
+  max-height: var(--radix-popover-content-available-height);
+}
+.mpl__scope {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 9%, transparent);
+}
 .mpl__body {
   display: flex;
   /* The card is 360 to 460 tall, and never more than the window leaves. */
   min-height: min(360px, var(--radix-popover-content-available-height));
   max-height: min(460px, var(--radix-popover-content-available-height));
+}
+.mpl__scoped .mpl__body {
+  min-height: 0;
+  height: 400px;
+}
+.mpl__body[data-empty] {
+  min-height: 0;
+  height: auto;
+}
+.mpl__body[data-empty] .mpl__panel {
+  overflow-y: auto;
 }
 
 /* The left column: "IA" over a grid of 40 plates, four to a row and 8 apart, the shown one lit, "+" (connect an AI)
@@ -370,6 +396,13 @@ html:not([data-pointer]) .mpl__model:focus-visible {
 
 /* A narrow window stacks the two: the AIs and the account over the models. */
 @media (max-width: 560px) {
+  .mpl__scope {
+    padding: var(--space-2);
+    gap: var(--space-1);
+  }
+  .mpl__scoped .mpl__body:not([data-empty]) {
+    height: 460px;
+  }
   .mpl__body {
     flex-direction: column;
   }
@@ -378,6 +411,10 @@ html:not([data-pointer]) .mpl__model:focus-visible {
     border-right: 0;
     border-bottom: 1px solid color-mix(in srgb, var(--ink) 7%, transparent);
     overflow: visible;
+  }
+  .mpl__scoped .mpl__rail {
+    max-height: 40%;
+    overflow-y: auto;
   }
   .mpl__tabs {
     grid-template-columns: repeat(auto-fill, 40px);
