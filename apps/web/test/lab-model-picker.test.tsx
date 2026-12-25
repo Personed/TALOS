@@ -175,9 +175,16 @@ test("who can't change the agent reads the pill, with nothing to press", async (
  * The team's right hand thinks with each person's own AI (ADR 0137 §11): the pill opens for any member, lists their
  * plans (never the workspace's API key), saves `scope: "mine"` and goes back to the workspace's AI from the foot.
  */
-async function openDoug(onPlan: boolean | null) {
-  const state = withRightHand(labState(), { brain: { kind: "claude_code", model: "Opus 5.5" } });
-  meWithRole(state, []);
+async function openDoug(onPlan: boolean | null, workspace?: Partial<AgentBrain>) {
+  const state = withRightHand(labState(), {
+    brain:
+      onPlan || workspace?.brain === "claude_code"
+        ? { kind: "claude_code", model: "Opus 5.5" }
+        : { kind: "model", model: null, maker: "anthropic" },
+    // A member who owns the agent may still manage its workspace AI.
+    ...(!workspace ? { ownerUserId: "someone-else", canManage: false } : {}),
+  });
+  if (!workspace) meWithRole(state, []);
   const me = state.me?.user.id;
   const api = createFakeApi(state);
   const sent: unknown[] = [];
@@ -205,7 +212,18 @@ async function openDoug(onPlan: boolean | null) {
       ownSignIn: false,
       workspaceAi: { brain: "model", ownerId: null, servesYou: true, key: { provider: "openai", label: "OpenAI" } },
     });
-  api.agents.brain = async () => view();
+  const asked: string[] = [];
+  api.agents.brain = async (_org, id, scope) => {
+    if (id === LODI_ID) asked.push(scope ?? "mine");
+    if (scope === "workspace" && workspace) {
+      return fakeAgentBrain(id, {
+        scope,
+        workspaceAi: { brain: "model", ownerId: null, servesYou: true, key: { provider: "anthropic", label: "Acme" } },
+        ...workspace,
+      });
+    }
+    return view();
+  };
   api.agents.setBrain = async (_org, _id, input) => {
     sent.push(input);
     return view();
@@ -215,7 +233,7 @@ async function openDoug(onPlan: boolean | null) {
   const header = document.querySelector(".lab-head") as HTMLElement;
   const trigger = within(header).getByRole("button", { name: /^Mudar o modelo de Doug/ });
   await click(trigger);
-  return { sent, panel: document.querySelector(".mpl") as HTMLElement };
+  return { state, sent, asked, trigger, panel: document.querySelector(".mpl") as HTMLElement };
 }
 
 test("a member opens Doug's pill: their own plans, a pick saved as theirs alone", async () => {
@@ -240,12 +258,102 @@ test("Doug's pill goes back to the workspace's AI from its foot, with Desfazer",
 });
 
 test("with no plan of their own, Doug's card offers to connect one", async () => {
-  const { panel } = await openDoug(null);
+  const { panel, asked } = await openDoug(null);
+  expect(asked).not.toContain("workspace");
+  expect(within(panel).queryByRole("radio", { name: "Para todo o workspace" })).toBeNull();
+  expect(panel.querySelector(".mpl__body[data-empty]")).toBeTruthy();
   expect(within(panel).queryAllByRole("tab")).toHaveLength(0);
   expect(within(panel).queryByRole("button", { name: "Conectar uma IA" })).toBeNull();
   expect(within(panel).queryByRole("listbox")).toBeNull();
   expect(within(panel).getByRole("button", { name: "Conectar meu plano" })).toBeTruthy();
   expect(within(panel).queryByRole("button", { name: "Usar a do workspace" })).toBeNull();
+});
+
+test("without a personal plan the owner searches the workspace models and saves directly from the header", async () => {
+  const { panel, asked, state, sent } = await openDoug(null, {});
+  const ui = within(panel);
+  expect(asked).toContain("workspace");
+  expect(ui.getByRole("radio", { name: "Para todo o workspace", checked: true })).toBeTruthy();
+  expect(ui.getByText("Vale para quem não tem plano próprio.")).toBeTruthy();
+  expect(ui.getAllByRole("tab")).toHaveLength(1);
+  expect(ui.getByRole("option", { name: "Automático", selected: true })).toBeTruthy();
+  const search = ui.getByRole("textbox", { name: "Buscar modelos" });
+  await act(async () => fireEvent.change(search, { target: { value: "opus" } }));
+  expect(ui.getAllByRole("option")).toHaveLength(1);
+  const updates = () => state.calls.filter((c) => c.method === "agents.update").map((c) => c.args);
+  expect(updates()).toEqual([]);
+  await click(ui.getByRole("option", { name: /Opus/ }));
+  expect(updates()).toEqual([[ORG_ID, LODI_ID, { model: "claude-opus-5-5" }]]);
+  expect(ui.getByRole("option", { name: /Opus/, selected: true })).toBeTruthy();
+  // Even after browsing the other tab, Undo belongs to the workspace and never drops a personal choice.
+  await click(ui.getByRole("radio", { name: "Só para você" }));
+  expect(ui.queryByRole("listbox")).toBeNull();
+  expect(ui.getByRole("button", { name: "Conectar meu plano" })).toBeTruthy();
+  await click(screen().getByRole("button", { name: "Desfazer" }));
+  expect(updates().at(-1)).toEqual([ORG_ID, LODI_ID, { model: "auto" }]);
+  expect(sent).toEqual([]);
+});
+
+test("a personal plan opens first, and switching scopes only changes which models are shown", async () => {
+  const { panel, asked, sent, state } = await openDoug(true, {});
+  const ui = within(panel);
+  expect(ui.getByRole("radio", { name: "Só para você", checked: true })).toBeTruthy();
+  expect(asked).not.toContain("workspace");
+  await click(ui.getByRole("radio", { name: "Para todo o workspace" }));
+  expect(ui.getByRole("option", { name: "Claude Opus 5.5" })).toBeTruthy();
+  expect(ui.queryByRole("button", { name: "Usar a do workspace" })).toBeNull();
+  await click(ui.getByRole("radio", { name: "Só para você" }));
+  expect(sent).toEqual([]);
+  await click(ui.getByRole("option", { name: /Sonnet/ }));
+  expect(sent).toEqual([expect.objectContaining({ scope: "mine", brain: "claude_code", model: null })]);
+  expect(state.calls.some((c) => c.method === "agents.update")).toBe(false);
+});
+
+test("the workspace plan's effort, model and undo all stay in the workspace", async () => {
+  const { panel, sent, trigger } = await openDoug(null, {
+    brain: "claude_code",
+    account: "acc-team",
+    model: "opus",
+    effectiveModel: "opus",
+    effort: "medium",
+    accounts: [
+      {
+        id: "acc-team",
+        kind: "claude_code",
+        label: "Time",
+        mine: true,
+        ownerId: "u-walter",
+        ownerName: "Walter",
+        status: "active",
+        usedBy: [],
+        usage: null,
+        provider: null,
+        keyHint: null,
+        email: null,
+        plan: null,
+      },
+    ],
+  });
+  const ui = within(panel);
+  expect(trigger.querySelector(".mpl-trigger__effort")?.textContent).toBe("Médio");
+  await click(ui.getByRole("radio", { name: "Só para você" }));
+  expect(trigger.querySelector(".mpl-trigger__effort")?.textContent).toBe("Médio");
+  await click(ui.getByRole("radio", { name: "Para todo o workspace" }));
+  await act(async () => fireEvent.keyDown(ui.getByRole("slider", { name: "Esforço" }), { key: "ArrowRight" }));
+  await settle(6);
+  expect(sent[0]).toMatchObject({ scope: "workspace", brain: "claude_code", effort: "high" });
+  await click(ui.getByRole("option", { name: /Sonnet/ }));
+  expect(sent[1]).toMatchObject({ scope: "workspace", brain: "claude_code", model: null });
+  await click(screen().getByRole("button", { name: "Desfazer" }));
+  expect(sent[2]).toMatchObject({ scope: "workspace", brain: "claude_code", account: "acc-team", model: "opus" });
+});
+
+test("a refused workspace view never offers its models or writes a personal choice in its place", async () => {
+  const { panel, sent } = await openDoug(false, { canEdit: false });
+  expect(within(panel).queryByRole("listbox")).toBeNull();
+  await click(within(panel).getByRole("radio", { name: "Só para você" }));
+  expect(within(panel).getByRole("tab", { name: "Claude" })).toBeTruthy();
+  expect(sent).toEqual([]);
 });
 
 /*

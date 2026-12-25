@@ -7,6 +7,7 @@ import { routineBriefOfRun } from "./background";
 import { sameSentence } from "./context/items";
 import { deliverNotice, publishDelivery } from "./delivery";
 import { houseAwayMark } from "./doug-team/protected";
+import { resolveOwnFileLinks } from "./file-links";
 import { cutText, stringsOf } from "./format";
 import { hiddenHostsOf, mergeHiddenHosts } from "./hidden-instructions";
 import type { Judge } from "./judge";
@@ -560,7 +561,23 @@ export async function deliverRoutineReport(
 ): Promise<{ message: Message; runs: AgentRun[]; added?: true } | null> {
   const { run, brief } = input;
   // Its final text delivered for it (`auto_report`) never went through the Tool Gateway: no credential in it.
-  const text = maskCredentials(input.text);
+  const body = maskCredentials(input.text);
+  // The apps show the card first. It and the full report must point to the same files.
+  const parts = input.report;
+  const fix = await resolveOwnFileLinks(
+    tx,
+    run.orgId,
+    parts ? [body, ...parts.checked, ...parts.missing, ...parts.next, parts.blocked, parts.headline].join("\n") : body,
+  );
+  const text = fix(body);
+  const report = parts && {
+    ...parts,
+    checked: parts.checked.map(fix),
+    missing: parts.missing.map(fix),
+    next: parts.next.map(fix),
+    ...(parts.blocked ? { blocked: fix(parts.blocked) } : {}),
+    ...(parts.headline ? { headline: fix(parts.headline) } : {}),
+  };
   const [open] = await tx
     .update(routineRuns)
     .set({ status: "reported", summary: text.slice(0, 4000), code: input.code ?? null })
@@ -595,7 +612,7 @@ export async function deliverRoutineReport(
     // nothing unread (a routine's repeats were most of a busy channel's noise). One that mentions someone, carries a
     // GIF, or carries structured proposals/report is a message of its own.
     const today =
-      input.gif || input.proposals?.length || input.report || parseMentionHandles(text).length > 0
+      input.gif || input.proposals?.length || report || parseMentionHandles(text).length > 0
         ? null
         : await postOfToday(tx, { orgId: run.orgId, agentId: run.agentId, brief, adding: text.length });
     if (today) {
@@ -645,7 +662,7 @@ export async function deliverRoutineReport(
       body: text,
       meta: {
         routine: { id: brief.routineId, name: brief.name, runId: brief.routineRunId },
-        ...(input.report ? { routineReport: input.report } : {}),
+        ...(report ? { routineReport: report } : {}),
         ...(input.proposals?.length ? { proactiveProposals: input.proposals } : {}),
         // Kept as `send_gif` keeps it: no URL, and its title never reaches the model (ADR 0091 §6).
         ...(input.gif ? { media: input.gif } : {}),
@@ -669,9 +686,7 @@ export async function deliverRoutineReport(
     hop: 0,
     stretchId: null,
     readOutside: relays,
-    ...(input.report || hidden.length > 0
-      ? { meta: { ...(input.report ? { routineReport: input.report } : {}), ...hiding } }
-      : {}),
+    ...(report || hidden.length > 0 ? { meta: { ...(report ? { routineReport: report } : {}), ...hiding } } : {}),
     notice: {
       kind: "routine_handoff",
       text,

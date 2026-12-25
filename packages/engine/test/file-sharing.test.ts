@@ -9,6 +9,7 @@ import {
   deleteArtifact,
   ensureTaskConversation,
   ForbiddenError,
+  fileLinkLine,
   fileReach,
   getArtifact,
   indexSource,
@@ -311,7 +312,7 @@ describe("agents and a shared file: the wiki's rule", () => {
     );
     await setFileSharing(f.artifactDeps, bia.id, f.org.id, file.id, { mode: "everyone" });
     expect(await fileReach(f.db, f.org.id, file.id)).toBe(
-      "It was shared with the whole workspace: everyone in the workspace sees it.",
+      `It was shared with the whole workspace: everyone in the workspace sees it. ${fileLinkLine(f.org.id, file.id)}`,
     );
   });
 });

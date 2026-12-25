@@ -589,7 +589,10 @@ const usedOf = (u: PlanUsage | null) => Math.max(0, ...(u?.windows.map((w) => w.
  */
 export function modelPickerTiles(
   t: TFunction,
-  view: Pick<AgentBrain, "brain" | "model" | "options" | "accounts" | "account" | "ownSignIn" | "ownUsage"> & {
+  view: Pick<
+    AgentBrain,
+    "brain" | "model" | "options" | "accounts" | "account" | "ownSignIn" | "ownUsage" | "scope" | "workspaceAi"
+  > & {
     ownSignedOut?: readonly MachineAccountKind[];
   },
   ownerUserId: string | null,
@@ -603,7 +606,8 @@ export function modelPickerTiles(
   const byChoice = new Map<PlanChoice, PickerAccount[]>();
   const add = (choice: PlanChoice, a: PickerAccount) => byChoice.set(choice, [...(byChoice.get(choice) ?? []), a]);
   for (const a of view.accounts) {
-    const theirs = a.mine || a.ownerId === ownerUserId || a.id === view.account;
+    const theirs =
+      a.mine || a.id === view.account || (view.scope ? a.serves === "everyone" : a.ownerId === ownerUserId);
     if (!theirs || !runs(a.kind) || (a.status !== "active" && a.id !== view.account)) continue;
     add(planOfAccount(a), {
       id: a.id,
@@ -614,7 +618,8 @@ export function modelPickerTiles(
     });
   }
   for (const o of view.options) {
-    if (o.kind === "model" || !runs(o.kind)) continue;
+    // Both scopes of the right hand require a named account (ADR 0137 §11).
+    if (view.scope || o.kind === "model" || !runs(o.kind)) continue;
     const k = o.kind as MachineAccountKind;
     const own = view.brain === k && view.account === null;
     // The computer's own sign-in only where it proved it (a usage read) or no account stands for this plan: a
@@ -652,8 +657,11 @@ export function modelPickerTiles(
     ];
   });
   // On Automático with several keys the model alone names none: the maker the server says it runs on.
+  const activeMaker = view.scope === "workspace" ? (view.workspaceAi?.key?.provider ?? maker) : maker;
   const currentProvider =
-    view.brain === "model" ? ((isAuto(apiModel) ? maker : undefined) ?? apiProviderOf(apiModel, models)) : undefined;
+    view.brain === "model"
+      ? ((isAuto(apiModel) ? activeMaker : undefined) ?? apiProviderOf(apiModel, models))
+      : undefined;
   const keys = api.flatMap(([provider, list]): PickerTile[] =>
     list.some((c) => c.available) || provider === currentProvider
       ? [

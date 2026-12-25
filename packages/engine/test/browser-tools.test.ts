@@ -1117,7 +1117,7 @@ test("browser_screenshot with share: sent to the Drive and attached to the reply
   absorbToolData(reply, out.data);
   expect(reply.artifacts).toEqual([{ id: a?.id as string, version: 1, title: a?.title as string }]);
   expect(out.content).toBe(
-    `Saved ${path} in your folder. It is shown in this conversation: its card goes with your reply ("${a?.title}" in the Drive, 8 bytes, artifact ${a?.id}).`,
+    `Saved ${path} in your folder. It is shown in this conversation: its card goes with your reply ("${a?.title}" in the Drive, 8 bytes, artifact ${a?.id}). Its link, if you write one: http://localhost:3000/org/${f.org.id}/drive?artifact=${a?.id} (never another address).`,
   );
   const [up] = await f.db.select().from(schema.artifactUploads);
   expect(up).toMatchObject({ status: "done", path, runId: b.ctx.runId, computer: `machine:${b.machineId}` });
@@ -1176,7 +1176,7 @@ test("browser_screenshot names its file a .png, so the browser writes the image 
   const out = await b.call("browser_screenshot", { path: "notes.txt", share: true });
   const [a] = await f.db.select().from(schema.artifacts);
   expect(out.content).toBe(
-    `Saved notes.png in your folder. It is shown in this conversation: its card goes with your reply ("notes.png" in the Drive, 8 bytes, artifact ${a?.id}).`,
+    `Saved notes.png in your folder. It is shown in this conversation: its card goes with your reply ("notes.png" in the Drive, 8 bytes, artifact ${a?.id}). Its link, if you write one: http://localhost:3000/org/${f.org.id}/drive?artifact=${a?.id} (never another address).`,
   );
   const kept = await b.call("browser_screenshot", { path: "code" });
   expect(kept.content).toStartWith("Saved code.png in your folder.");

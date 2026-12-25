@@ -26,10 +26,11 @@ docker build -f deploy/vertra/Dockerfile.computer -t talos-computer .
 sh scripts/test-vertra-computer.sh talos-computer
 ```
 
-O teste usa uma aplicação temporária com 512 MiB, disco vazio e rede desligada.
-Ele confere o usuário sem privilégios, a versão do runner, a recusa de cadastro
-por HTTP e a leitura de um vídeo de dois segundos pelo `ffprobe`. O GitHub
-executa esse teste em PRs que alteram a imagem do computador ou o runner.
+O teste usa uma aplicação temporária com 512 MiB, disco vazio e rede externa
+desligada. Confere o usuário sem privilégios, as versões dos sete programas de IA,
+a reconexão do runner sem iniciar nenhum deles, a recusa de cadastro por HTTP e
+a leitura de um vídeo de dois segundos pelo `ffprobe`. O GitHub executa esse teste
+em PRs que alteram a imagem do computador ou o runner.
 
 Para atualizar, use uma revisão testada e dois checkouts separados. Em cada branch
 de publicação, traga a revisão, copie o Dockerfile correspondente para a raiz e
@@ -37,6 +38,26 @@ revise o diff antes de publicar. Um push nessas branches pode causar um novo bui
 e reiniciar as aplicações vinculadas. Atualize o servidor primeiro e acompanhe
 `/api/health` antes de atualizar os computadores. A branch `deploy/vertra` e o
 template de runtime nativo descrito mais abaixo seguem outro fluxo.
+
+### Programas de IA sob demanda
+
+A imagem Linux x64 do computador inclui Claude Code, Codex, Cursor, OpenCode,
+Grok Build, Antigravity CLI e Devin CLI. Os sete programas ocupam cerca de
+2,3 GiB de disco na imagem descompactada. A montagem verifica os arquivos e
+as versões. Para atualizar uma versão, revise a URL e o hash do pacote em
+`deploy/vertra/clis.sh` e rode o teste da imagem antes da publicação.
+
+Ao conectar o computador, o Talos usa o inventário verificado da imagem.
+Escolha o provedor nas configurações de IA do agente. As opções de login, chave
+e plano dependem do provedor. O OpenCode permite escolher modelos gratuitos.
+Cada computador mantém suas próprias contas e sessões no disco persistente.
+Ao atualizar, mantenha o disco e o vínculo de cada computador com seu agente.
+
+O runner permanece conectado. Os programas de IA são chamados para uma tarefa,
+login ou consulta solicitada. O computador aceita uma execução de modelo por vez,
+sem pré-aquecer sessões. Quando há menos de 320 MiB livres, devolve `no_slot`.
+Uma tarefa longa ou o navegador aberto junto com o programa ainda pode esgotar os
+512 MiB. A cota da Vertra permanece reservada mesmo quando o agente está parado.
 
 ### Credenciais de instalação
 
