@@ -46,7 +46,7 @@ exec /srv/talos-server "$@"
 EOS
 RUN chmod 755 ./server.sh
 ENV NODE_ENV=production BUN_JSC_useJIT=0 HOST=0.0.0.0 PORT=3000 \
-    WEB_DIR=/srv/web DATABASE_URL=file:/app/data/talos.db FILES_DIR=/app/data/files \
+    WEB_DIR=/srv/web DATABASE_URL=sqlite:///app/data/talos.db FILES_DIR=/app/data/files \
     AGENT_WORKSPACES_DIR=/app/data/workspaces RUN_MIGRATIONS_ON_BOOT=true \
     WHATSAPP_GATEWAY_EXECUTABLE=/srv/whatsmeow-gateway WHATSAPP_GATEWAY_DATA_DIR=/app/data \
     WHATSAPP_GATEWAY_URL=http://127.0.0.1:18081 \
