@@ -24,7 +24,27 @@ COPY packages/db/migrations-sqlite ./packages/db/migrations-sqlite
 COPY packages/engine/assets ./packages/engine/assets
 COPY apps/server/package.json ./apps/server/package.json
 COPY LICENSE NOTICE package.json ./
-COPY deploy/vertra/server.sh ./
+RUN cat > ./server.sh <<'EOS'
+#!/bin/sh
+set -eu
+umask 077
+: "${PUBLIC_URL:?Set PUBLIC_URL to the HTTPS origin of the Vertra app}"
+: "${TALOS_SECRET:?Provide a stable random TALOS_SECRET in the application settings}"
+: "${WHATSAPP_GATEWAY_KEY:?Provide a separate stable WHATSAPP_GATEWAY_KEY}"
+if [ "$TALOS_SECRET" = "$WHATSAPP_GATEWAY_KEY" ]; then
+  echo "Use two independent secrets for TALOS and WhatsApp" >&2
+  exit 1
+fi
+case "${MACHINE_PROVISIONING:-off}" in
+  docker|off) ;;
+  *) echo "Unsupported computer provisioner for the Vertra image" >&2; exit 1 ;;
+esac
+export HOME=/app/data/home
+mkdir -p "$HOME" "$FILES_DIR" "$AGENT_WORKSPACES_DIR"
+export WHATSAPP_HOOK_URL="http://127.0.0.1:${PORT:-3000}"
+exec /srv/talos-server "$@"
+EOS
+RUN chmod 755 ./server.sh
 ENV NODE_ENV=production BUN_JSC_useJIT=0 HOST=0.0.0.0 PORT=3000 \
     WEB_DIR=/srv/web DATABASE_URL=file:/app/data/talos.db FILES_DIR=/app/data/files \
     AGENT_WORKSPACES_DIR=/app/data/workspaces RUN_MIGRATIONS_ON_BOOT=true \
