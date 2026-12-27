@@ -72,6 +72,7 @@ import { annotateTwinLoop, chainEveryBackfill, createWebhookCheckpointSink } fro
 import { enableAccountStandIns } from "@talos/engine/brains/select";
 import { enableCaches, shareCacheInvalidations } from "@talos/engine/cache";
 import { activeRunCount, drainLocalRuns, holdRunsForRestart } from "@talos/engine/cancel";
+import { archiveAgentsButRightHands, setAgentCreationAllowed } from "@talos/engine/agents";
 import { setCliSessionDefault } from "@talos/engine/cli-session/default";
 import { setLabPathServerDefault } from "@talos/engine/cli-session/lab-path";
 import { composioRelayCredentials } from "@talos/engine/composio-relay-client";
@@ -198,6 +199,8 @@ export function applyBootSwitches(config: Config) {
   setCliSessionDefault(config.CLI_SESSION_DEFAULT === "on");
   // Where a workspace that hasn't chosen runs its cheap API models as OpenCode on the agent's computer (doug-0109).
   setLabPathServerDefault(config.LAB_PATH_DEFAULT);
+  // A single-agent server (`ALLOW_AGENT_CREATION=false`): only each workspace's right hand stays active.
+  setAgentCreationAllowed(config.ALLOW_AGENT_CREATION);
 }
 
 /**
@@ -839,6 +842,12 @@ async function boot(
     })
     .catch((error: unknown) => log.warn("MillionSend mailboxes cleanup failed", { error: String(error) }));
   // Off the boot path: every workspace made before the right hand gets one (ADR 0137); one query once they all have it.
+  if (!config.ALLOW_AGENT_CREATION)
+    void archiveAgentsButRightHands(database.db)
+      .then((archived) => {
+        if (archived > 0) log.info("agent creation off: agents but the right hands archived", { archived });
+      })
+      .catch((error: unknown) => log.warn("archiving agents but the right hands failed", { error: String(error) }));
   void ensureRightHands(database.db)
     .then((made) => {
       if (made > 0) log.info("right hands created", { made });

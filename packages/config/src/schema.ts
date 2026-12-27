@@ -530,6 +530,12 @@ export const envVars = {
       "Unused: new agents start on Automático (`auto`, each run picks the model and effort), whatever this says. Still checked when set; to be removed.",
     section: "Agents",
   },
+  ALLOW_AGENT_CREATION: {
+    schema: z.stringbool().default(true),
+    description:
+      "Whether people may create agents. Off: only each workspace's built-in right hand stays active \u2014 creating an agent (or bringing an archived one back) is refused for everyone, owners included, and at boot every other active agent is archived. For a single-agent installation whose operator wants exactly the right hand.",
+    section: "Agents",
+  },
   REMOTE_SANDBOX: {
     schema: z.enum(["off", "e2b"]).default("off"),
     description:
