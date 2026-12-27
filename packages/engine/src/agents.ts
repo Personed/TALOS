@@ -349,6 +349,39 @@ export async function rememberAgentSetup(db: Executor, membership: Membership, s
     });
 }
 
+/**
+ * Whether people may create agents on this server (`ALLOW_AGENT_CREATION`, set at boot like the CLI-session
+ * default). Off: only each workspace's built-in right hand stays active. `createAgent` is the one door every
+ * creation walks through (the apps, proposals, imports); the right hand is made elsewhere (`ensureRightHand`)
+ * and never passes here, so refusing here refuses everyone, owners included.
+ */
+let agentCreationAllowed = true;
+
+export function setAgentCreationAllowed(allowed: boolean) {
+  agentCreationAllowed = allowed;
+}
+
+export const agentCreationIsAllowed = () => agentCreationAllowed;
+
+const refuseAgentCreation = () => {
+  if (!agentCreationAllowed)
+    throw new ForbiddenError("Agent creation is disabled on this server: only the right hand stays active", "agent.creation_disabled");
+};
+
+/**
+ * With creation off, the other half of "only the right hand stays active": at boot, every active agent that
+ * isn't a workspace's right hand is archived (never deleted; turning creation back on and unarchiving brings
+ * it back). Returns how many were archived.
+ */
+export async function archiveAgentsButRightHands(db: Database): Promise<number> {
+  const rows = await db
+    .update(agents)
+    .set({ archivedAt: new Date(), updatedAt: new Date() })
+    .where(and(isNull(agents.archivedAt), isNull(agents.deletedAt), isNull(agents.builtin)))
+    .returning({ id: agents.id });
+  return rows.length;
+}
+
 export async function createAgent(
   db: Database,
   actorId: string,
@@ -375,6 +408,7 @@ export async function createAgent(
   /** `via`: the agent whose card it was created from (the audit's "via"). */
   options: { remember?: boolean; via?: string; pubsub?: PubSub } = {},
 ): Promise<Agent> {
+  refuseAgentCreation();
   const membership = await requirePermission(db, actorId, orgId, "create_agents");
   const { autonomy, audienceMode, audience, editors, appearance, setup, connectorLevels, approvalsLevel, ...given } =
     input;
@@ -1065,6 +1099,14 @@ export async function unarchiveAgent(
   options: { pubsub?: PubSub } = {},
 ) {
   await requireAgentManager(db, actorId, orgId, agentId);
+  // Bringing an archived agent back is creating one, for a server that allows only its right hands.
+  if (!agentCreationAllowed) {
+    const [row] = await db
+      .select({ builtin: agents.builtin })
+      .from(agents)
+      .where(and(eq(agents.id, agentId), eq(agents.orgId, orgId), isNull(agents.deletedAt)));
+    if (row && row.builtin !== "right_hand") refuseAgentCreation();
+  }
   const [back] = await db
     .update(agents)
     .set({ archivedAt: null, updatedAt: new Date() })
