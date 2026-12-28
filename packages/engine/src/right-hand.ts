@@ -194,6 +194,42 @@ async function readRightHandId(db: Executor, orgId: string): Promise<string | nu
 }
 
 /**
+ * Single-agent servers (`ALLOW_AGENT_CREATION=false`) keep the right hand's computer grants on at boot: a right
+ * hand made before `RIGHT_HAND_COMPUTER_GRANTS` existed (or with a screen tool denied since) gets its rows back,
+ * so its screen and browser open without an admin turning them on by hand. Idempotent; returns rows changed.
+ */
+export async function ensureRightHandComputerGrants(db: Database): Promise<number> {
+  const hands = await db
+    .select({ orgId: agents.orgId, id: agents.id })
+    .from(agents)
+    .where(and(eq(agents.builtin, RIGHT_HAND), isNull(agents.deletedAt)));
+  if (hands.length === 0) return 0;
+  const denied = await db
+    .delete(schema.agentScopes)
+    .where(
+      and(
+        inArray(
+          schema.agentScopes.agentId,
+          hands.map((h) => h.id),
+        ),
+        isNull(schema.agentScopes.connectionId),
+        inArray(schema.agentScopes.scope, ["deny:browser_open", "deny:desktop_do"]),
+      ),
+    )
+    .returning({ id: schema.agentScopes.id });
+  const granted = await db
+    .insert(schema.agentScopes)
+    .values(
+      hands.flatMap((h) =>
+        RIGHT_HAND_COMPUTER_GRANTS.map((scope) => ({ orgId: h.orgId, agentId: h.id, connectionId: null, scope })),
+      ),
+    )
+    .onConflictDoNothing()
+    .returning({ id: schema.agentScopes.id });
+  return denied.length + granted.length;
+}
+
+/**
  * Every workspace without a right hand gets one (boot): one query finds none once they all have it. Not one being
  * deleted, which nobody uses again.
  */

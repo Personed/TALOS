@@ -103,7 +103,7 @@ import { adoptRestoredOperatorEvents, enableOperatorEvents } from "@talos/engine
 import { countUsers } from "@talos/engine/organizations";
 import { APP_JOB_KINDS, memoryBudget } from "@talos/engine/outbox";
 import { archiveReviewsWithRemovedFiles } from "@talos/engine/review-files";
-import { ensureRightHands } from "@talos/engine/right-hand";
+import { ensureRightHandComputerGrants, ensureRightHands } from "@talos/engine/right-hand";
 import { queueEmbeddingBackfill } from "@talos/engine/search";
 import { setRestrictionNotices } from "@talos/engine/standing";
 import { moveIssueComments } from "@talos/engine/task-conversation";
@@ -841,13 +841,20 @@ async function boot(
         log.info("MillionSend mailboxes disconnected", { checked: r.checked, webhooksLeft: r.webhooksLeft });
     })
     .catch((error: unknown) => log.warn("MillionSend mailboxes cleanup failed", { error: String(error) }));
-  // Off the boot path: every workspace made before the right hand gets one (ADR 0137); one query once they all have it.
+  // Off the boot path, single-agent: the right hand's computer grants stay on (screen and browser open).
+  if (!config.ALLOW_AGENT_CREATION)
+    void ensureRightHandComputerGrants(database.db)
+      .then((changed) => {
+        if (changed > 0) log.info("agent creation off: right hand computer grants restored", { changed });
+      })
+      .catch((error: unknown) => log.warn("restoring right hand computer grants failed", { error: String(error) }));
   if (!config.ALLOW_AGENT_CREATION)
     void archiveAgentsButRightHands(database.db)
       .then((archived) => {
         if (archived > 0) log.info("agent creation off: agents but the right hands archived", { archived });
       })
       .catch((error: unknown) => log.warn("archiving agents but the right hands failed", { error: String(error) }));
+  // Off the boot path: every workspace made before the right hand gets one (ADR 0137); one query once they all have it.
   void ensureRightHands(database.db)
     .then((made) => {
       if (made > 0) log.info("right hands created", { made });
