@@ -19,8 +19,16 @@ FROM debian:bookworm-slim
 WORKDIR /srv
 # git/curl/bash/python3 are the agent computer's basic tools; the browser pair
 # is the same pinned agent-browser + Obscura as deploy/vertra/Dockerfile.computer.
+# The desktop set is what the runner checks before serving a screen (Xtigervnc +
+# XFCE, desktop-session.ts PACKAGES; --no-install-recommends keeps the screen
+# locker out), tesseract reads the screen's text, and Chromium is the headed
+# browser window on that desktop (Obscura never draws one).
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates curl git bash python3 ffmpeg fonts-liberation fonts-noto-color-emoji tzdata \
+      tigervnc-standalone-server xauth dbus-x11 xfce4-session xfwm4 xfce4-panel \
+      xfdesktop4 xfce4-settings thunar xfce4-terminal adwaita-icon-theme \
+      elementary-xfce-icon-theme fonts-noto-core fonts-noto-cjk \
+      tesseract-ocr tesseract-ocr-por chromium \
  && rm -rf /var/lib/apt/lists/* \
  && curl -fsSL --retry 3 https://github.com/vercel-labs/agent-browser/releases/download/v0.42.0/agent-browser-linux-x64 -o /usr/local/bin/agent-browser \
  && echo 'b69e0f5ea76dcb51f8f75da6bcb87c7f4d81f79b5738f1f08bd121b51cb3dc57  /usr/local/bin/agent-browser' | sha256sum -c - \
@@ -83,7 +91,6 @@ server_pid=$!
       PATH=/usr/local/bin:/usr/bin:/bin \
       NODE_ENV=production BUN_JSC_useJIT=0 \
       TALOS_RUNNER_AUTO_UPDATE=off \
-      AGENT_BROWSER_EXECUTABLE_PATH=/usr/local/bin/obscura \
       AGENT_BROWSER_NO_VERSION_CHECK=1 \
       HOST_COMPUTER_TOKEN="$HOST_COMPUTER_TOKEN" \
       bun /srv/web/runner/agentes-runner.mjs host \
@@ -110,7 +117,7 @@ ENV NODE_ENV=production BUN_JSC_useJIT=0 HOST=0.0.0.0 PORT=3000 \
     WHATSAPP_GATEWAY_EXECUTABLE=/srv/whatsmeow-gateway WHATSAPP_GATEWAY_DATA_DIR=/app/data \
     WHATSAPP_GATEWAY_URL=http://127.0.0.1:18081 \
     ALLOW_SIGNUP=false ALLOW_AGENT_CREATION=false TELEMETRY=off UPDATES=off \
-    SERVER_BROWSER=off REMOTE_SANDBOX=off \
+    REMOTE_SANDBOX=off \
     SOURCE_URL=https://github.com/Personed/TALOS
 USER 1000:1000
 EXPOSE 3000
