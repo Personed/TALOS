@@ -46,11 +46,16 @@ type InteractiveSeatMachine = {
 export const dedicatedOneUserMachine = (machine: InteractiveSeatMachine | null | undefined) =>
   machine ? machine.dedicatedAgentId !== null && machine.executors?.mode !== "system" : false;
 
-/** Whether the right hand's interactive screen on its home computer is the shared seat even for a person's own request. */
+/**
+ * Whether the right hand's interactive screen on its home computer is the shared seat even for a person's own
+ * request: a dedicated one-user computer (ADR 0279), or any home that runs every agent as one OS user (the
+ * simple-mode host runner, ADR 0103) — there a person's own seat can never be kept apart, so the screen is the
+ * shared seat's, as a run's already is (`runSeat`).
+ */
 export async function rightHandSharedSeatOnly(db: Database, orgId: string) {
   const machineId = await rightHandHomeId(db, orgId);
   const machine = machineId ? await (await machines()).getMachine(db, orgId, machineId) : null;
-  return dedicatedOneUserMachine(machine);
+  return dedicatedOneUserMachine(machine) || (await homeRunsOneUser(db, orgId));
 }
 
 /**
@@ -543,9 +548,10 @@ export async function viewerScope(
   const machine = machineId ? await (await machines()).getMachine(db, orgId, machineId) : null;
   // A dedicated one-user computer (Kiri, ADR 0279) has no other agents sharing its user. The right hand's interactive
   // screen there is its shared seat: personal seats would still be impossible, but unlike a shared workspace computer
-  // no unrelated agent can read what that seat holds.
-  const dedicatedOneUser = dedicatedOneUserMachine(machine);
-  const seatUser = shared || dedicatedOneUser ? SHARED_SEAT : viewerId;
+  // no unrelated agent can read what that seat holds. The same for any one-user home (simple-mode host runner,
+  // ADR 0103): refusing the person's seat as `not_system` left the screen unopenable, so it is the shared seat's.
+  const oneUser = dedicatedOneUserMachine(machine) || (machine !== null && machine.executors?.mode !== "system");
+  const seatUser = shared || oneUser ? SHARED_SEAT : viewerId;
   const seat = await seatOn(
     db,
     agent,

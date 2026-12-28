@@ -193,17 +193,43 @@ async function readRightHandId(db: Executor, orgId: string): Promise<string | nu
   return row?.id ?? null;
 }
 
+export interface RightHandComputerGrantsReport {
+  /** Right hands found (every workspace's, archived ones included: they are brought back). */
+  hands: number;
+  /** Rows changed: denies removed, grants inserted, right hands unarchived. */
+  changed: number;
+  /** Per right hand, the computer grants present after the restore, read back from the database. */
+  grants: { orgId: string; agentId: string; scopes: string[] }[];
+}
+
 /**
  * Single-agent servers (`ALLOW_AGENT_CREATION=false`) keep the right hand's computer grants on at boot: a right
  * hand made before `RIGHT_HAND_COMPUTER_GRANTS` existed (or with a screen tool denied since) gets its rows back,
- * so its screen and browser open without an admin turning them on by hand. Idempotent; returns rows changed.
+ * so its screen and browser open without an admin turning them on by hand. Idempotent. The report is read back
+ * after writing, so a boot log of it proves what the database holds, not what the insert hoped.
  */
-export async function ensureRightHandComputerGrants(db: Database): Promise<number> {
+export async function ensureRightHandComputerGrants(db: Database): Promise<RightHandComputerGrantsReport> {
   const hands = await db
-    .select({ orgId: agents.orgId, id: agents.id })
+    .select({ orgId: agents.orgId, id: agents.id, archivedAt: agents.archivedAt })
     .from(agents)
     .where(and(eq(agents.builtin, RIGHT_HAND), isNull(agents.deletedAt)));
-  if (hands.length === 0) return 0;
+  if (hands.length === 0) return { hands: 0, changed: 0, grants: [] };
+  // The one agent a single-agent server keeps is never the archived one.
+  const unarchived = hands.some((h) => h.archivedAt)
+    ? await db
+        .update(agents)
+        .set({ archivedAt: null, updatedAt: new Date() })
+        .where(
+          and(
+            inArray(
+              agents.id,
+              hands.filter((h) => h.archivedAt).map((h) => h.id),
+            ),
+            eq(agents.builtin, RIGHT_HAND),
+          ),
+        )
+        .returning({ id: agents.id })
+    : [];
   const denied = await db
     .delete(schema.agentScopes)
     .where(
@@ -213,7 +239,7 @@ export async function ensureRightHandComputerGrants(db: Database): Promise<numbe
           hands.map((h) => h.id),
         ),
         isNull(schema.agentScopes.connectionId),
-        inArray(schema.agentScopes.scope, ["deny:browser_open", "deny:desktop_do"]),
+        inArray(schema.agentScopes.scope, ["deny:browser_open", "deny:desktop_do", "deny:run_code"]),
       ),
     )
     .returning({ id: schema.agentScopes.id });
@@ -226,7 +252,31 @@ export async function ensureRightHandComputerGrants(db: Database): Promise<numbe
     )
     .onConflictDoNothing()
     .returning({ id: schema.agentScopes.id });
-  return denied.length + granted.length;
+  const present = await db
+    .select({ orgId: schema.agentScopes.orgId, agentId: schema.agentScopes.agentId, scope: schema.agentScopes.scope })
+    .from(schema.agentScopes)
+    .where(
+      and(
+        inArray(
+          schema.agentScopes.agentId,
+          hands.map((h) => h.id),
+        ),
+        isNull(schema.agentScopes.connectionId),
+        inArray(schema.agentScopes.scope, [...RIGHT_HAND_COMPUTER_GRANTS]),
+      ),
+    );
+  return {
+    hands: hands.length,
+    changed: unarchived.length + denied.length + granted.length,
+    grants: hands.map((h) => ({
+      orgId: h.orgId,
+      agentId: h.id,
+      scopes: present
+        .filter((r) => r.agentId === h.id && r.orgId === h.orgId)
+        .map((r) => r.scope)
+        .sort(),
+    })),
+  };
 }
 
 /**

@@ -841,25 +841,38 @@ async function boot(
         log.info("MillionSend mailboxes disconnected", { checked: r.checked, webhooksLeft: r.webhooksLeft });
     })
     .catch((error: unknown) => log.warn("MillionSend mailboxes cleanup failed", { error: String(error) }));
-  // Off the boot path, single-agent: the right hand's computer grants stay on (screen and browser open).
-  if (!config.ALLOW_AGENT_CREATION)
-    void ensureRightHandComputerGrants(database.db)
-      .then((changed) => {
-        if (changed > 0) log.info("agent creation off: right hand computer grants restored", { changed });
+  // Every workspace made before the right hand gets one (ADR 0137); one query once they all have it. On a
+  // single-agent server this runs in order and before listening, and always logs: the right hand must exist
+  // before its computer grants are restored, and a silent changed=0 once hid a screen that never opened.
+  if (!config.ALLOW_AGENT_CREATION) {
+    try {
+      const made = await ensureRightHands(database.db);
+      const report = await ensureRightHandComputerGrants(database.db);
+      const archived = await archiveAgentsButRightHands(database.db);
+      log.info("agent creation off: right hand computer grants restored", {
+        allowAgentCreation: config.ALLOW_AGENT_CREATION,
+        rightHandsCreated: made,
+        hands: report.hands,
+        changed: report.changed,
+        grants: report.grants,
+        archived,
+      });
+    } catch (error: unknown) {
+      log.warn("agent creation off: restoring right hand computer grants failed", {
+        allowAgentCreation: config.ALLOW_AGENT_CREATION,
+        error: String(error),
+      });
+    }
+  } else {
+    log.info("agent creation on: right hand computer grants left as they are", {
+      allowAgentCreation: config.ALLOW_AGENT_CREATION,
+    });
+    void ensureRightHands(database.db)
+      .then((made) => {
+        if (made > 0) log.info("right hands created", { made });
       })
-      .catch((error: unknown) => log.warn("restoring right hand computer grants failed", { error: String(error) }));
-  if (!config.ALLOW_AGENT_CREATION)
-    void archiveAgentsButRightHands(database.db)
-      .then((archived) => {
-        if (archived > 0) log.info("agent creation off: agents but the right hands archived", { archived });
-      })
-      .catch((error: unknown) => log.warn("archiving agents but the right hands failed", { error: String(error) }));
-  // Off the boot path: every workspace made before the right hand gets one (ADR 0137); one query once they all have it.
-  void ensureRightHands(database.db)
-    .then((made) => {
-      if (made > 0) log.info("right hands created", { made });
-    })
-    .catch((error: unknown) => log.warn("right hands backfill failed", { error: String(error) }));
+      .catch((error: unknown) => log.warn("right hands backfill failed", { error: String(error) }));
+  }
   // Off the boot path, once (ADR 0167): untrusted memories saved from a person's own words are trusted again, and
   // how-tos agents worked out between themselves that name nobody reach their other work.
   void backfillMemoryTrust(database.db)

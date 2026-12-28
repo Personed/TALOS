@@ -62,6 +62,10 @@ case "${MACHINE_PROVISIONING:-off}" in
   off) ;;
   *) echo "MACHINE_PROVISIONING must stay off: the computer is built into this image" >&2; exit 1 ;;
 esac
+# Single-agent by construction: an app variable must not turn agent creation
+# (or sign-up) back on over the image's ENV, or the boot stops restoring the
+# right hand's computer grants and its screen never opens.
+export ALLOW_AGENT_CREATION=false ALLOW_SIGNUP=false
 export HOME=/app/data/home
 mkdir -p "$HOME" "$FILES_DIR" "$AGENT_WORKSPACES_DIR" /app/data/computer/home /app/data/computer/state
 export WHATSAPP_HOOK_URL="http://127.0.0.1:${PORT:-3000}"
